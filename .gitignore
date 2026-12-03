@@ -1,0 +1,25 @@
+# OS / IDE
+.DS_Store
+.idea/
+*.iml
+# Android
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+*.apk
+*.aab
+# Backend
+backend/target/
+backend/build/
+backend/.gradle/
+backend/out/
+# Secrets (never push)
+.env
+*.env
+!.env.example
+**/application-local.yml
+google-services.json
+*.jks
+*.keystore
