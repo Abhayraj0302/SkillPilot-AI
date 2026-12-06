@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -33,7 +36,8 @@ fun SPProgressBar(
     modifier: Modifier = Modifier,
     height: Dp = 12.dp
 ) {
-    var targetProgress by remember { mutableFloatStateOf(0f) }
+    var hasAnimated by rememberSaveable { mutableStateOf(false) }
+    var targetProgress by remember { mutableFloatStateOf(if (hasAnimated) progress.coerceIn(0f, 1f) else 0f) }
 
     LaunchedEffect(progress) {
         targetProgress = progress.coerceIn(0f, 1f)
@@ -41,7 +45,10 @@ fun SPProgressBar(
 
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        animationSpec = if (hasAnimated) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        finishedListener = {
+            hasAnimated = true
+        },
         label = "ProgressBarAnimation"
     )
 
@@ -79,7 +86,7 @@ fun SPProgressBar(
 @Preview(name = "SPProgressBar Light", showBackground = true)
 @Composable
 fun SPProgressBarLightPreview() {
-    SkillPilotTheme(darkTheme = false) {
+    SkillPilotTheme {
         SPProgressBar(progress = 0.65f)
     }
 }
@@ -87,7 +94,7 @@ fun SPProgressBarLightPreview() {
 @Preview(name = "SPProgressBar Dark", showBackground = true)
 @Composable
 fun SPProgressBarDarkPreview() {
-    SkillPilotTheme(darkTheme = true) {
+    SkillPilotTheme {
         SPProgressBar(progress = 0.65f)
     }
 }

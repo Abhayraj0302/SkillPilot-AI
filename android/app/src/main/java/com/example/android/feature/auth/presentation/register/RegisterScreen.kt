@@ -159,7 +159,7 @@ fun RegisterScreenContent(
                 value = uiState.email,
                 onValueChange = onEmailChanged,
                 label = "College or personal email",
-                placeholder = "Abhayraj.sharma@campus.edu",
+                placeholder = "Abhayraj@campus.edu",
                 trailingIcon = {
                     Icon(
                         imageVector = Icons.Rounded.MailOutline,

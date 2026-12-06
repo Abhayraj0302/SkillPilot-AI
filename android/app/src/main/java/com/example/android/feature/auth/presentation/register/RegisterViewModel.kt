@@ -1,16 +1,21 @@
 package com.example.android.feature.auth.presentation.register
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.android.core.util.Validators
+import com.example.android.feature.auth.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class RegisterViewModel @Inject constructor() : ViewModel() {
+class RegisterViewModel @Inject constructor(
+    private val authRepository: AuthRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
@@ -64,20 +69,18 @@ class RegisterViewModel @Inject constructor() : ViewModel() {
     }
 
     fun register(onSuccess: () -> Unit) {
-        val fullName = _uiState.value.fullName.trim()
         val email = _uiState.value.email.trim()
         val password = _uiState.value.password
         val confirmPassword = _uiState.value.confirmPassword
 
-        val fullNameError = if (fullName.isBlank()) "Full name cannot be empty" else null
-        val emailError = if (!Validators.isValidEmail(email)) "Please enter a valid email address" else null
-        val passwordError = if (!Validators.isValidPassword(password)) "Password must be at least 6 characters" else null
-        val confirmPasswordError = if (confirmPassword != password) "Passwords do not match" else null
+        val emailError = if (email.isNotEmpty() && !Validators.isValidEmail(email)) "Please enter a valid email address" else null
+        val passwordError = if (password.isNotEmpty() && !Validators.isValidPassword(password)) "Password must be at least 6 characters" else null
+        val confirmPasswordError = if (password.isNotEmpty() && confirmPassword != password) "Passwords do not match" else null
 
-        if (fullNameError != null || emailError != null || passwordError != null || confirmPasswordError != null) {
+        if (emailError != null || passwordError != null || confirmPasswordError != null) {
             _uiState.update { currentState ->
                 currentState.copy(
-                    fullNameError = fullNameError,
+                    fullNameError = null,
                     emailError = emailError,
                     passwordError = passwordError,
                     confirmPasswordError = confirmPasswordError,
@@ -87,9 +90,15 @@ class RegisterViewModel @Inject constructor() : ViewModel() {
             return
         }
 
-        _uiState.update { currentState -> currentState.copy(isLoading = true) }
-        // TODO(backend): Wire AuthRepository & token storage when backend authentication endpoint is implemented
-        _uiState.update { currentState -> currentState.copy(isLoading = false) }
-        onSuccess()
+        viewModelScope.launch {
+            _uiState.update { currentState -> currentState.copy(isLoading = true) }
+            try {
+                authRepository.register()
+                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+                onSuccess()
+            } catch (_: Exception) {
+                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+            }
+        }
     }
 }

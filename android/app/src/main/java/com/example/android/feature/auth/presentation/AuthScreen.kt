@@ -333,7 +333,7 @@ private fun SignInFormContent(
         // Outlined "Continue with Google" Button
         SPButton(
             text = "Continue with Google",
-            onClick = { /* Handle Google Sign In */ },
+            onClick = onLoginClick,
             isOutlined = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -463,7 +463,7 @@ private fun SignUpFormContent(
         // Outlined "Continue with Google" Button
         SPButton(
             text = "Continue with Google",
-            onClick = { /* Handle Google Sign Up */ },
+            onClick = onRegisterClick,
             isOutlined = true,
             modifier = Modifier.fillMaxWidth()
         )

@@ -20,9 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +55,8 @@ import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.components.badgeToneFor
 import com.example.android.core.ui.components.rememberCountUp
 import com.example.android.core.ui.theme.RobotoMono
+import com.example.android.core.ui.theme.SkillPilotBellBackground
+import com.example.android.core.ui.theme.SkillPilotBellIconTint
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
 
@@ -179,7 +181,7 @@ fun DashboardScreenContent(
                 Surface(
                     onClick = { onNavigateToRoute(Routes.Notifications.route) },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
+                    color = SkillPilotBellBackground,
                     modifier = Modifier
                         .size(42.dp)
                         .minimumInteractiveComponentSize()
@@ -188,7 +190,7 @@ fun DashboardScreenContent(
                         Icon(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = stringResource(R.string.notifications),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = SkillPilotBellIconTint,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -432,7 +434,7 @@ fun DashboardScreenContent(
                         Text(
                             text = nextStepSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp
                         )
                     }

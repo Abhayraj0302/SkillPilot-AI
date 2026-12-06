@@ -139,7 +139,7 @@ fun SkillPilotBottomNavigation(
 @Preview(name = "SkillPilotBottomNavigation Light", showBackground = true)
 @Composable
 fun SkillPilotBottomNavigationLightPreview() {
-    SkillPilotTheme(darkTheme = false) {
+    SkillPilotTheme {
         SkillPilotBottomNavigation(
             currentRoute = bottomNavItems.first().route,
             onItemSelected = {}
@@ -150,7 +150,7 @@ fun SkillPilotBottomNavigationLightPreview() {
 @Preview(name = "SkillPilotBottomNavigation Dark", showBackground = true)
 @Composable
 fun SkillPilotBottomNavigationDarkPreview() {
-    SkillPilotTheme(darkTheme = true) {
+    SkillPilotTheme {
         SkillPilotBottomNavigation(
             currentRoute = bottomNavItems.first().route,
             onItemSelected = {}

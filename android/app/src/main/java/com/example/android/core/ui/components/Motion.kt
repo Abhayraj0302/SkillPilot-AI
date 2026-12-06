@@ -19,20 +19,31 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Shape
 
 @Composable
 fun rememberCountUp(target: Int): State<Int> {
-    val animatable = remember { Animatable(0f) }
+    var hasAnimated by rememberSaveable { mutableStateOf(false) }
+    val animatable = remember { Animatable(if (hasAnimated) target.toFloat() else 0f) }
 
     LaunchedEffect(target) {
-        animatable.animateTo(
-            targetValue = target.toFloat(),
-            animationSpec = tween(durationMillis = 800, easing = LinearEasing)
-        )
+        if (!hasAnimated) {
+            animatable.animateTo(
+                targetValue = target.toFloat(),
+                animationSpec = tween(durationMillis = 800, easing = LinearEasing)
+            )
+            hasAnimated = true
+        } else {
+            animatable.snapTo(target.toFloat())
+        }
     }
 
-    return remember {
+    return remember(target) {
         derivedStateOf { animatable.value.toInt() }
     }
 }

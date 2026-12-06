@@ -59,7 +59,7 @@ fun StatusBadge(
 @Preview(name = "StatusBadge Light", showBackground = true)
 @Composable
 fun StatusBadgeLightPreview() {
-    SkillPilotTheme(darkTheme = false) {
+    SkillPilotTheme {
         StatusBadge(text = "Verified", tone = BadgeTone.Verified)
     }
 }
@@ -67,7 +67,7 @@ fun StatusBadgeLightPreview() {
 @Preview(name = "StatusBadge Dark", showBackground = true)
 @Composable
 fun StatusBadgeDarkPreview() {
-    SkillPilotTheme(darkTheme = true) {
+    SkillPilotTheme {
         StatusBadge(text = "Assessed", tone = BadgeTone.Assessed)
     }
 }
