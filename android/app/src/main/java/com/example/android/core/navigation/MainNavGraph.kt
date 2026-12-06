@@ -29,13 +29,14 @@ import com.example.android.feature.settings.presentation.privacy.PrivacyScreen
 import com.example.android.feature.settings.presentation.settings.SettingsScreen
 import com.example.android.feature.skillgap.presentation.gapdetail.GapDetailScreen
 import com.example.android.feature.skillgap.presentation.skillgap.SkillGapScreen
-import com.example.android.feature.skills.presentation.addskill.AddSkillScreen
 import com.example.android.feature.skills.presentation.skilldetail.SkillDetailScreen
 import com.example.android.feature.skills.presentation.skills.SkillsScreen
 
 fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     composable(Routes.Dashboard.route) {
-        DashboardScreen()
+        DashboardScreen(
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.Profile.route) {
         ProfileScreen()
@@ -47,13 +48,13 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         AcademicDetailsScreen()
     }
     composable(Routes.Skills.route) {
-        SkillsScreen()
+        SkillsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.SkillDetail.route) {
         SkillDetailScreen()
-    }
-    composable(Routes.AddSkill.route) {
-        AddSkillScreen()
     }
     composable(Routes.AssessmentList.route) {
         AssessmentListScreen()

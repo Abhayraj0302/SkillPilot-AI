@@ -10,6 +10,8 @@ class Converters {
 
     @TypeConverter
     fun toStringList(value: String?): List<String>? {
-        return value?.split(",")?.map { it.trim() }
+        if (value.isNullOrEmpty()) return emptyList()
+        // TODO: Items containing commas will corrupt the list serialization; a kotlinx.serialization JSON converter should be implemented.
+        return value.split(",").map { it.trim() }
     }
 }

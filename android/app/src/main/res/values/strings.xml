@@ -1,3 +1,67 @@
 <resources>
-    <string name="app_name">android</string>
+    <string name="app_name">SkillPilot AI</string>
+    <string name="back">Back</string>
+    <string name="notifications">Notifications</string>
+    <string name="ai_generated">AI generated</string>
+    <string name="medium_confidence">Medium confidence</string>
+    <string name="why_this">Why this?</string>
+    <string name="why_this_click_label">Explain confidence rating</string>
+    <string name="continue_button">Continue</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">Your\nDashboard</string>
+    <string name="good_morning">Good morning, %1$s</string>
+    <string name="readiness_metric">Readiness</string>
+    <string name="gaps_metric">Gaps</string>
+    <string name="top_gaps_header">Your top 3 gaps</string>
+    <string name="recommended_header">Recommended for you</string>
+    <string name="next_step_title">Next: Build with pandas</string>
+    <string name="next_step_subtitle">Week 2 • 3 hours</string>
+
+    <!-- Skills -->
+    <string name="my_skill_profile">My skill profile</string>
+    <string name="skills_headline">Your skills,\nwith proof</string>
+    <string name="skills_count_label">Skills</string>
+    <string name="verified_count_label">Verified</string>
+    <string name="add_skill">Add Skill</string>
+
+    <!-- Add Skill -->
+    <string name="add_skill_title">Add skill &amp; evidence</string>
+    <string name="add_skill_subtitle">Stronger proof. A clearer profile.</string>
+    <string name="self_declare_title">Self-declare</string>
+    <string name="self_declare_desc">Tell us your skill and proficiency.</string>
+    <string name="take_assessment_title">Take assessment</string>
+    <string name="take_assessment_desc">Get a score from a short skill check.</string>
+    <string name="attach_project_title">Attach project</string>
+    <string name="attach_project_desc">Add a repository or project link.</string>
+    <string name="attach_certificate_title">Attach certificate</string>
+    <string name="attach_certificate_desc">Upload a credential for verification.</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">SkillPilot AI</string>
+    <string name="welcome_subtitle">AI career roadmap &amp; proof</string>
+    <string name="welcome_tagline">Your career,\nmapped and proven</string>
+    <string name="welcome_desc">AI-powered skill gap analysis, personalized roadmaps, and verified proof of capability.</string>
+    <string name="get_started">Get Started</string>
+    <string name="already_have_account">Already have an account? Sign in</string>
+
+    <!-- Auth -->
+    <string name="sign_in">Sign in</string>
+    <string name="sign_up">Sign up</string>
+    <string name="email">Email address</string>
+    <string name="password">Password</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="full_name">Full name</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="or_continue_with">or continue with</string>
+
+    <!-- Profile Setup -->
+    <string name="profile_setup_title">Set up your profile</string>
+    <string name="a_little_about_you">A little about you</string>
+    <string name="step_one_of_one">Step 1 of 1 • Make your roadmap yours</string>
+    <string name="college_label">College</string>
+    <string name="branch_label">Branch</string>
+    <string name="year_of_study_label">Year of study</string>
+    <string name="target_role_label">Target role</string>
+    <string name="specify_target_role">Specify target role</string>
 </resources>

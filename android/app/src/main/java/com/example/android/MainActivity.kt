@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.datastore.UserPrefs
@@ -29,13 +27,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SkillPilotTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    AppNavGraph(
-                        tokenManager = tokenManager,
-                        userPrefs = userPrefs,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                AppNavGraph(
+                    tokenManager = tokenManager,
+                    userPrefs = userPrefs,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }

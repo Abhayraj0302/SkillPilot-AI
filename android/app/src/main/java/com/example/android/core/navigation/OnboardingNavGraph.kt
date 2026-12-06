@@ -10,7 +10,14 @@ import com.example.android.feature.onboarding.presentation.welcome.WelcomeScreen
 
 fun NavGraphBuilder.onboardingNavGraph(navController: NavHostController) {
     composable(Routes.Welcome.route) {
-        WelcomeScreen()
+        WelcomeScreen(
+            onGetStartedClick = {
+                navController.navigate(Routes.Register.route)
+            },
+            onSignInClick = {
+                navController.navigate(Routes.Login.route)
+            }
+        )
     }
     composable(Routes.Consent.route) {
         ConsentScreen()

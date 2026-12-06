@@ -1,5 +1,6 @@
 package com.example.android.core.di
 
+import com.example.android.BuildConfig
 import com.example.android.core.network.AuthInterceptor
 import com.example.android.core.network.TokenAuthenticator
 import com.example.android.core.util.Constants
@@ -48,7 +49,12 @@ object NetworkModule {
     @Singleton
     fun provideLoggingInterceptor(): HttpLoggingInterceptor {
         return HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+            redactHeader("Authorization")
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.android.core.network
 
+import kotlinx.coroutines.CancellationException
 import retrofit2.Response
 
 suspend fun <T> safeApiCall(apiCall: suspend () -> Response<ApiResponse<T>>): NetworkResult<T> {
@@ -34,6 +35,8 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> Response<ApiResponse<T>>): Ne
                 code = response.code()
             )
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         NetworkResult.Error(
             message = e.localizedMessage ?: "An unexpected error occurred",
