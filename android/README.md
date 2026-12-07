@@ -8,18 +8,18 @@ This README is the single source of context for humans and for LLM / coding agen
 
 ## 0. Quick summary (TL;DR for LLMs)
 
-| Item | Value |
-|---|---|
-| Product | SkillPilot: AI career + workforce platform (startup project) |
-| Current scope | **Student portal only** (other portals are future work) |
-| Repo type | Monorepo: `android/`, `backend/`, `docs/` |
-| Mobile app | Native Android, **Kotlin + Jetpack Compose**, MVVM / feature-based Clean-ish architecture |
-| Backend | **Spring Boot** modular monolith, REST under `/api/v1` |
-| Database | **MongoDB**, a single database named `skillpilot` for the whole startup |
-| AI service (later) | Python (FastAPI) service for LLM / RAG, called only by the Spring Boot backend |
-| Environment | Local development only. **No Docker, no CI, no deployment config yet** |
-| Android package (current) | `com.example.android` (planned rename to `com.skillpilot.app`) |
-| Core principle | **Evidence before claims**: never treat a self-declared skill as verified fact |
+| Item                      | Value                                                                                     |
+|---------------------------|-------------------------------------------------------------------------------------------|
+| Product                   | SkillPilot: AI career + workforce platform (startup project)                              |
+| Current scope             | **Student portal only** (other portals are future work)                                   |
+| Repo type                 | Monorepo: `android/`, `backend/`, `docs/`                                                 |
+| Mobile app                | Native Android, **Kotlin + Jetpack Compose**, MVVM / feature-based Clean-ish architecture |
+| Backend                   | **FastAPI (Python)** + Beanie/Motor on MongoDB Atlas, REST under `/api/v1`                |
+| Database                  | **MongoDB Atlas**, database named `skillpilot_androidDB`                                  |
+| AI service (later)        | Python (FastAPI) service for LLM / RAG, called only by the Spring Boot backend            |
+| Environment               | Local development only. **No Docker, no CI, no deployment config yet**                    |
+| Android package (current) | `com.example.android` (planned rename to `com.skillpilot.app`)                            |
+| Core principle            | **Evidence before claims**: never treat a self-declared skill as verified fact            |
 
 **Status legend used in this file**
 
@@ -48,14 +48,14 @@ CONNECT -> COLLECT -> UNDERSTAND -> BUILD CAREER GRAPH -> MEASURE REAL SKILLS
 
 ### 1.2 Who it is for (long-term)
 
-| Portal / role | Purpose |
-|---|---|
+| Portal / role               | Purpose                                                                                                                   |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | **Student** (current focus) | Profile, skills with evidence, assessments, resume/JD analysis, skill gap, roadmap, learning, internships/jobs, portfolio |
-| Professional | Upskilling, job switching, promotion readiness |
-| Faculty / academician | Faculty development, industry engagement, curriculum insight |
-| Institution | Cohort skills, placements, partnerships, reports |
-| Industry / employer | Demand, jobs, internships, candidate discovery |
-| Platform admin | Governance, moderation, audit |
+| Professional                | Upskilling, job switching, promotion readiness                                                                            |
+| Faculty / academician       | Faculty development, industry engagement, curriculum insight                                                              |
+| Institution                 | Cohort skills, placements, partnerships, reports                                                                          |
+| Industry / employer         | Demand, jobs, internships, candidate discovery                                                                            |
+| Platform admin              | Governance, moderation, audit                                                                                             |
 
 One product, multiple role experiences, shared infrastructure, explicit permissions. A user may hold several roles; organization context stays explicit.
 
@@ -71,24 +71,24 @@ Build the Student section completely and correctly first. Do **not** build other
 
 ### 2.1 Student features
 
-| Feature | What it does |
-|---|---|
-| Auth | Register, login, JWT access + refresh token, logout, `/me` |
-| Onboarding | Consent, college selection, interests |
-| Profile | Student profile, academic details |
-| Skills | Claimed skills, evidence items, proficiency bands |
-| Assessment | Quizzes / skill assessments, attempts, scores |
-| Resume | Upload, parse status, review and correct parsed data |
-| Career goal | Target role, paste a job description, extract required skills |
-| Skill gap | Compare requirements with evidence, explain each gap and its priority |
-| Roadmap | Versioned learning roadmap with milestones and tasks |
-| Learning | Courses and resources, enrollments, progress |
-| Opportunities | Internships / jobs, applications, application status |
-| Portfolio | Projects and credentials |
-| Assistant | AI career chat (later backed by a Python RAG service) |
-| Notifications | In-app notifications |
-| Dashboard | Home screen summarizing the above |
-| Settings / Privacy | Preferences, data export, data deletion |
+| Feature            | What it does                                                          |
+|--------------------|-----------------------------------------------------------------------|
+| Auth               | Register, login, JWT access + refresh token, logout, `/me`            |
+| Onboarding         | Consent, college selection, interests                                 |
+| Profile            | Student profile, academic details                                     |
+| Skills             | Claimed skills, evidence items, proficiency bands                     |
+| Assessment         | Quizzes / skill assessments, attempts, scores                         |
+| Resume             | Upload, parse status, review and correct parsed data                  |
+| Career goal        | Target role, paste a job description, extract required skills         |
+| Skill gap          | Compare requirements with evidence, explain each gap and its priority |
+| Roadmap            | Versioned learning roadmap with milestones and tasks                  |
+| Learning           | Courses and resources, enrollments, progress                          |
+| Opportunities      | Internships / jobs, applications, application status                  |
+| Portfolio          | Projects and credentials                                              |
+| Assistant          | AI career chat (later backed by a Python RAG service)                 |
+| Notifications      | In-app notifications                                                  |
+| Dashboard          | Home screen summarizing the above                                     |
+| Settings / Privacy | Preferences, data export, data deletion                               |
 
 ### 2.2 MVP loop (build this first end to end)
 
@@ -136,12 +136,11 @@ Each step must produce a **complete, testable workflow**, not a pile of disconne
  Android app (Kotlin, Compose)
         |  HTTPS / JSON, JWT
         v
- Spring Boot backend  (modular monolith, REST /api/v1)
-        |                 |
-        v                 v
-   MongoDB          Python AI service (FastAPI)   <- planned, called only by backend
-  (one DB:          LLM + RAG, resume/JD parsing,
-   skillpilot)      roadmap drafting, assistant
+ FastAPI backend  (Python + Beanie/Motor, REST /api/v1)
+        |
+        v
+   MongoDB Atlas
+  (DB: skillpilot_androidDB)
 ```
 
 - The Android app talks **only** to the Spring Boot backend.
@@ -156,13 +155,13 @@ The original design docs describe a large microservices target (identity, studen
 
 The original PDFs proposed Next.js / NestJS / PostgreSQL. **This project deliberately uses:**
 
-| Concern | Original proposal | **Actual choice** |
-|---|---|---|
-| Client | Next.js web portals | **Native Android (Kotlin + Compose)** first |
-| Backend | NestJS | **Spring Boot** |
-| Database | PostgreSQL | **MongoDB (single DB)** |
-| AI service | Python FastAPI | Python FastAPI (unchanged, planned) |
-| Deployment | Docker / Kubernetes later | Local only for now |
+| Concern    | Original proposal         | **Actual choice**                           |
+|------------|---------------------------|---------------------------------------------|
+| Client     | Next.js web portals       | **Native Android (Kotlin + Compose)** first |
+| Backend    | NestJS                    | **Python FastAPI**                          |
+| Database   | PostgreSQL                | **MongoDB Atlas (`skillpilot_androidDB`)**  |
+| AI service | Python FastAPI            | Python FastAPI (unchanged, planned)         |
+| Deployment | Docker / Kubernetes later | Local only for now                          |
 
 The product concepts, entities and principles from the PDFs still apply; only the technology differs. Where the PDFs say "table", read "collection".
 
@@ -172,31 +171,30 @@ The product concepts, entities and principles from the PDFs still apply; only th
 
 ### 5.1 Android app (`android/`)
 
-| Layer | Technology |
-|---|---|
-| Language / UI | Kotlin, Jetpack Compose, Material 3 |
-| Architecture | MVVM, feature-based, `data / domain / presentation` per feature |
-| DI | Hilt |
-| Networking | Retrofit + OkHttp (logging, auth interceptor, token authenticator), kotlinx.serialization |
-| Local storage | Room (selected caches), DataStore (tokens, preferences) |
-| Async | Kotlin Coroutines + Flow (`StateFlow` for UI state) |
-| Navigation | Navigation Compose, single Activity |
-| Images | Coil |
-| Build | Gradle (Kotlin DSL) + version catalog `gradle/libs.versions.toml` |
+| Layer         | Technology                                                                                |
+|---------------|-------------------------------------------------------------------------------------------|
+| Language / UI | Kotlin, Jetpack Compose, Material 3                                                       |
+| Architecture  | MVVM, feature-based, `data / domain / presentation` per feature                           |
+| DI            | Hilt                                                                                      |
+| Networking    | Retrofit + OkHttp (logging, auth interceptor, token authenticator), kotlinx.serialization |
+| Local storage | Room (selected caches), DataStore (tokens, preferences)                                   |
+| Async         | Kotlin Coroutines + Flow (`StateFlow` for UI state)                                       |
+| Navigation    | Navigation Compose, single Activity                                                       |
+| Images        | Coil                                                                                      |
+| Build         | Gradle (Kotlin DSL) + version catalog `gradle/libs.versions.toml`                         |
 
-Local dev base URL (emulator): `http://10.0.2.2:8080/api/v1/`. Cleartext HTTP is allowed only for `10.0.2.2` / `localhost` via `network_security_config.xml`.
+Local dev base URL (emulator): `http://10.0.2.2:8000/api/v1/`. Cleartext HTTP is allowed only for `10.0.2.2` / `localhost` via `network_security_config.xml`.
 
-### 5.2 Backend (`backend/`) (**Planned**, not yet scaffolded)
+### 5.2 Backend (`backend/`)
 
-| Layer | Technology |
-|---|---|
-| Framework | Spring Boot (Java 21 or Kotlin), Spring Web |
-| Security | Spring Security, JWT (access + rotating refresh tokens), BCrypt/Argon2 password hashing |
-| Data | Spring Data MongoDB |
-| Validation | Jakarta Bean Validation |
-| API docs | springdoc-openapi (Swagger UI) |
-| Build | Maven or Gradle |
-| Local config | `application.yml`, `application-dev.yml`, `.env` (never committed) |
+| Layer        | Technology                                                                         |
+|--------------|------------------------------------------------------------------------------------|
+| Framework    | Python FastAPI                                                                     |
+| Security     | JWT (access + rotating refresh tokens), Passlib / Argon2 / BCrypt password hashing |
+| Data         | MongoDB Atlas (`skillpilot_androidDB`), Beanie / Motor ODM                         |
+| Validation   | Pydantic                                                                           |
+| API docs     | OpenAPI (Swagger UI)                                                               |
+| Local config | `.env` (never committed)                                                           |
 
 ### 5.3 AI service (**Planned / Future**)
 
@@ -262,7 +260,7 @@ feature/<name>/
     └── components/
 ```
 
-**Current status:** all 16 features exist with stubs; Hilt bindings, 16 Retrofit APIs, 4 Room entities (`ProfileEntity`, `SkillEntity`, `RoadmapEntity`, `MessageEntity`) and 35 screens are registered; clean `assembleDebug` passes. **No real business logic or final UI yet.**
+**Current status:** Auth is being wired end-to-end to the Python FastAPI backend per CONTRACT v1 (email+password signup, login, rotating token refresh, logout, `/auth/me`).
 
 Navigation: Auth graph -> Onboarding graph (first run) -> Main graph. Bottom navigation: **Dashboard, Skills, Roadmap, Opportunities, Profile**. Dashboard is the start destination of the main graph.
 
@@ -310,19 +308,19 @@ One database for the whole startup, all portals included. Collections are plural
 
 ### 8.1 Collections (Student scope + shared)
 
-| Domain | Collections |
-|---|---|
-| Identity | `users`, `refresh_tokens`, `consents`, `audit_events` |
-| Organization | `organizations` |
-| Student | `student_profiles` |
-| Skills | `skills` (global taxonomy), `user_skill_claims`, `evidence_items`, `skill_estimates` |
-| Assessment | `assessments`, `attempts` |
-| Career | `resumes`, `career_goals`, `job_descriptions`, `skill_gaps`, `roadmaps` |
-| Learning | `courses`, `enrollments` |
-| Opportunities | `opportunities`, `applications` |
-| Portfolio | `portfolio_items` |
-| Assistant | `chat_sessions`, `chat_messages` |
-| Other | `notifications` |
+| Domain        | Collections                                                                          |
+|---------------|--------------------------------------------------------------------------------------|
+| Identity      | `users`, `refresh_tokens`, `consents`, `audit_events`                                |
+| Organization  | `organizations`                                                                      |
+| Student       | `student_profiles`                                                                   |
+| Skills        | `skills` (global taxonomy), `user_skill_claims`, `evidence_items`, `skill_estimates` |
+| Assessment    | `assessments`, `attempts`                                                            |
+| Career        | `resumes`, `career_goals`, `job_descriptions`, `skill_gaps`, `roadmaps`              |
+| Learning      | `courses`, `enrollments`                                                             |
+| Opportunities | `opportunities`, `applications`                                                      |
+| Portfolio     | `portfolio_items`                                                                    |
+| Assistant     | `chat_sessions`, `chat_messages`                                                     |
+| Other         | `notifications`                                                                      |
 
 ### 8.2 Embedded vs referenced
 
@@ -442,8 +440,8 @@ A 24-screen student Figma design exists. It is being restyled toward a calmer, p
 
 # Backend (once scaffolded)
 # cd backend && ./mvnw spring-boot:run     (or ./gradlew bootRun)
-# API:     http://localhost:8080/api/v1
-# Swagger: http://localhost:8080/swagger-ui.html
+# API:     http://localhost:8000/api/v1
+# Swagger: http://localhost:8000/docs
 ```
 
 Emulator reaches the host machine at `10.0.2.2`. A physical phone needs the laptop's LAN IP instead.
@@ -451,10 +449,10 @@ Emulator reaches the host machine at `10.0.2.2`. A physical phone needs the lapt
 Backend environment (see `.env.example`):
 
 ```
-MONGO_URI=mongodb://localhost:27017/skillpilot
+MONGO_URI=mongodb+srv://.../skillpilot_androidDB
 JWT_SECRET=change-me-in-local-only
 JWT_ACCESS_TTL_MIN=15
-JWT_REFRESH_TTL_DAYS=30
+JWT_REFRESH_TTL_DAYS=7
 ```
 
 ---
@@ -473,16 +471,16 @@ JWT_REFRESH_TTL_DAYS=30
 
 **Implementation phases for this repo:**
 
-| Phase | Focus | Status |
-|---|---|---|
-| A | Monorepo, Android MVVM scaffold (16 features, 35 screens, DI, nav) | **Built** |
-| B | Backend scaffold + auth (JWT) + MongoDB schema | Planned (next) |
-| C | Android auth, onboarding, profile wired to backend | Planned |
-| D | Resume -> JD -> skill gap -> roadmap (core MVP loop) | Planned |
-| E | Skills evidence, assessments, dashboard | Planned |
-| F | Learning, opportunities, portfolio | Planned |
-| G | AI assistant (Python RAG service), GitHub evidence integration | Planned |
-| H | Hardening: tests, security review, accessibility, deployment | Future |
+| Phase | Focus                                                              | Status         |
+|-------|--------------------------------------------------------------------|----------------|
+| A     | Monorepo, Android MVVM scaffold (16 features, 35 screens, DI, nav) | **Built**      |
+| B     | Backend scaffold + auth (JWT) + MongoDB schema                     | Planned (next) |
+| C     | Android auth, onboarding, profile wired to backend                 | Planned        |
+| D     | Resume -> JD -> skill gap -> roadmap (core MVP loop)               | Planned        |
+| E     | Skills evidence, assessments, dashboard                            | Planned        |
+| F     | Learning, opportunities, portfolio                                 | Planned        |
+| G     | AI assistant (Python RAG service), GitHub evidence integration     | Planned        |
+| H     | Hardening: tests, security review, accessibility, deployment       | Future         |
 
 ---
 
@@ -526,19 +524,19 @@ JWT_REFRESH_TTL_DAYS=30
 
 ## 19. Glossary
 
-| Term | Meaning |
-|---|---|
-| Claimed skill | Self-reported knowledge or level |
+| Term              | Meaning                                                                           |
+|-------------------|-----------------------------------------------------------------------------------|
+| Claimed skill     | Self-reported knowledge or level                                                  |
 | Observed evidence | Authorized artifacts or activity supporting a skill (projects, commits, learning) |
-| Assessed skill | Result of a structured, versioned assessment |
-| Skill estimate | Versioned inference: band + confidence + method + timestamp |
-| Skill gap | Difference between a role's required skills and the user's current evidence |
-| Career graph | Linked representation of skills, roles, projects, evidence, goals and resources |
-| Roadmap | Versioned plan of tasks and milestones that closes skill gaps |
-| RAG | Retrieval-augmented generation: retrieve permitted sources to ground model output |
-| Context packet | Bounded, task-specific data sent to an AI component |
-| Modular monolith | One deployable app with strict internal module boundaries |
-| Tenant / org | Institution or company boundary for data isolation (future multi-portal use) |
+| Assessed skill    | Result of a structured, versioned assessment                                      |
+| Skill estimate    | Versioned inference: band + confidence + method + timestamp                       |
+| Skill gap         | Difference between a role's required skills and the user's current evidence       |
+| Career graph      | Linked representation of skills, roles, projects, evidence, goals and resources   |
+| Roadmap           | Versioned plan of tasks and milestones that closes skill gaps                     |
+| RAG               | Retrieval-augmented generation: retrieve permitted sources to ground model output |
+| Context packet    | Bounded, task-specific data sent to an AI component                               |
+| Modular monolith  | One deployable app with strict internal module boundaries                         |
+| Tenant / org      | Institution or company boundary for data isolation (future multi-portal use)      |
 
 ---
 

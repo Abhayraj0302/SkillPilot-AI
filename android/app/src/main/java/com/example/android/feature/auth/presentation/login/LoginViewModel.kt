@@ -3,8 +3,10 @@ package com.example.android.feature.auth.presentation.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.util.Validators
-import com.example.android.feature.auth.domain.repository.AuthRepository
+import com.example.android.feature.auth.domain.usecase.LoginUseCase
+import com.example.android.feature.auth.util.AuthErrorMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +16,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val loginUseCase: LoginUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -24,7 +26,8 @@ class LoginViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 email = email,
-                emailError = null
+                emailError = null,
+                errorMessage = null
             )
         }
     }
@@ -33,7 +36,8 @@ class LoginViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 password = password,
-                passwordError = null
+                passwordError = null,
+                errorMessage = null
             )
         }
     }
@@ -45,11 +49,22 @@ class LoginViewModel @Inject constructor(
     }
 
     fun login(onSuccess: () -> Unit) {
-        val email = _uiState.value.email.trim()
+        if (_uiState.value.isLoading) return
+
+        val rawEmail = _uiState.value.email
+        val email = rawEmail.trim().lowercase()
         val password = _uiState.value.password
 
-        val emailError = if (email.isNotEmpty() && !Validators.isValidEmail(email)) "Please enter a valid email address" else null
-        val passwordError = if (password.isNotEmpty() && !Validators.isValidPassword(password)) "Password must be at least 6 characters" else null
+        val emailError = when {
+            rawEmail.isBlank() -> "Email is required"
+            !Validators.isValidEmail(email) -> "Please enter a valid email address"
+            else -> null
+        }
+        val passwordError = when {
+            password.isBlank() -> "Password is required"
+            !Validators.isValidPassword(password) -> "Password must be 8-64 characters with at least one letter and one digit"
+            else -> null
+        }
 
         if (emailError != null || passwordError != null) {
             _uiState.update { currentState ->
@@ -63,13 +78,29 @@ class LoginViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { currentState -> currentState.copy(isLoading = true) }
+            _uiState.update { currentState ->
+                currentState.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    emailError = null,
+                    passwordError = null
+                )
+            }
             try {
-                authRepository.login()
+                loginUseCase(email = email, password = password)
                 _uiState.update { currentState -> currentState.copy(isLoading = false) }
                 onSuccess()
-            } catch (_: Exception) {
-                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val errorResult = AuthErrorMapper.mapError(e)
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        errorMessage = errorResult.errorMessage,
+                        emailError = errorResult.emailError ?: currentState.emailError,
+                        passwordError = errorResult.passwordError ?: currentState.passwordError
+                    )
+                }
             }
         }
     }

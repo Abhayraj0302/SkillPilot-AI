@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -25,6 +26,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.datastore.UserPrefs
+import com.example.android.core.network.SessionEvent
+import com.example.android.core.network.SessionManager
 import com.example.android.core.ui.components.SkillPilotBottomNavigation
 import kotlinx.coroutines.flow.first
 
@@ -32,16 +35,32 @@ import kotlinx.coroutines.flow.first
 fun AppNavGraph(
     tokenManager: TokenManager,
     userPrefs: UserPrefs,
+    sessionManager: SessionManager,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
     val startDestination by produceState<String?>(initialValue = null, tokenManager, userPrefs) {
         val token = tokenManager.accessToken.first()
-        val onboardingDone = userPrefs.onboardingDone.first()
+        val userId = tokenManager.userId.first()
+        val onboardingDone = if (!userId.isNullOrEmpty()) {
+            userPrefs.onboardingDoneForUser(userId).first()
+        } else {
+            userPrefs.onboardingDone.first()
+        }
         value = when {
             token.isNullOrEmpty() -> Routes.Login.route
-            !onboardingDone -> Routes.Welcome.route
+            !onboardingDone -> Routes.ProfileSetup.route
             else -> Routes.Dashboard.route
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        sessionManager.sessionEvents.collect { event ->
+            if (event is SessionEvent.SessionExpired) {
+                navController.navigate(Routes.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
         }
     }
 
@@ -90,7 +109,7 @@ fun AppNavGraph(
             composable(Routes.Splash.route) {
                 Text("Splash")
             }
-            authNavGraph(navController)
+            authNavGraph(navController, tokenManager, userPrefs)
             onboardingNavGraph(navController)
             mainNavGraph(navController)
         }

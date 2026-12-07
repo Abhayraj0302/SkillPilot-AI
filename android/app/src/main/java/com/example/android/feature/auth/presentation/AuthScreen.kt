@@ -25,11 +25,16 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -51,6 +56,7 @@ import com.example.android.feature.auth.presentation.login.LoginUiState
 import com.example.android.feature.auth.presentation.login.LoginViewModel
 import com.example.android.feature.auth.presentation.register.RegisterUiState
 import com.example.android.feature.auth.presentation.register.RegisterViewModel
+import kotlinx.coroutines.launch
 
 enum class AuthTab {
     SIGN_IN,
@@ -71,24 +77,39 @@ fun AuthScreen(
     val loginUiState by loginViewModel.uiState.collectAsStateWithLifecycle()
     val registerUiState by registerViewModel.uiState.collectAsStateWithLifecycle()
 
-    AuthScreenContent(
-        selectedTab = selectedTab,
-        onTabSelected = { selectedTab = it },
-        loginUiState = loginUiState,
-        onLoginEmailChanged = loginViewModel::onEmailChanged,
-        onLoginPasswordChanged = loginViewModel::onPasswordChanged,
-        onToggleLoginPasswordVisibility = loginViewModel::togglePasswordVisibility,
-        onLoginClick = { loginViewModel.login(onLoginSuccess) },
-        registerUiState = registerUiState,
-        onFullNameChanged = registerViewModel::onFullNameChanged,
-        onRegisterEmailChanged = registerViewModel::onEmailChanged,
-        onRegisterPasswordChanged = registerViewModel::onPasswordChanged,
-        onConfirmPasswordChanged = registerViewModel::onConfirmPasswordChanged,
-        onToggleRegisterPasswordVisibility = registerViewModel::togglePasswordVisibility,
-        onToggleConfirmPasswordVisibility = registerViewModel::toggleConfirmPasswordVisibility,
-        onRegisterClick = { registerViewModel.register(onRegisterSuccess) },
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val onComingSoon: () -> Unit = {
+        scope.launch {
+            snackbarHostState.showSnackbar("Coming soon")
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier
-    )
+    ) { innerPadding ->
+        AuthScreenContent(
+            selectedTab = selectedTab,
+            onTabSelected = { selectedTab = it },
+            loginUiState = loginUiState,
+            onLoginEmailChanged = loginViewModel::onEmailChanged,
+            onLoginPasswordChanged = loginViewModel::onPasswordChanged,
+            onToggleLoginPasswordVisibility = loginViewModel::togglePasswordVisibility,
+            onLoginClick = { loginViewModel.login(onLoginSuccess) },
+            registerUiState = registerUiState,
+            onFullNameChanged = registerViewModel::onFullNameChanged,
+            onRegisterEmailChanged = registerViewModel::onEmailChanged,
+            onRegisterPasswordChanged = registerViewModel::onPasswordChanged,
+            onConfirmPasswordChanged = registerViewModel::onConfirmPasswordChanged,
+            onToggleRegisterPasswordVisibility = registerViewModel::togglePasswordVisibility,
+            onToggleConfirmPasswordVisibility = registerViewModel::toggleConfirmPasswordVisibility,
+            onRegisterClick = { registerViewModel.register(onRegisterSuccess) },
+            onComingSoon = onComingSoon,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
 }
 
 @Composable
@@ -108,6 +129,7 @@ fun AuthScreenContent(
     onToggleRegisterPasswordVisibility: () -> Unit,
     onToggleConfirmPasswordVisibility: () -> Unit,
     onRegisterClick: () -> Unit,
+    onComingSoon: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -205,7 +227,8 @@ fun AuthScreenContent(
                         onEmailChanged = onLoginEmailChanged,
                         onPasswordChanged = onLoginPasswordChanged,
                         onTogglePasswordVisibility = onToggleLoginPasswordVisibility,
-                        onLoginClick = onLoginClick
+                        onLoginClick = onLoginClick,
+                        onComingSoon = onComingSoon
                     )
                 } else {
                     SignUpFormContent(
@@ -216,7 +239,8 @@ fun AuthScreenContent(
                         onConfirmPasswordChanged = onConfirmPasswordChanged,
                         onTogglePasswordVisibility = onToggleRegisterPasswordVisibility,
                         onToggleConfirmPasswordVisibility = onToggleConfirmPasswordVisibility,
-                        onRegisterClick = onRegisterClick
+                        onRegisterClick = onRegisterClick,
+                        onComingSoon = onComingSoon
                     )
                 }
             }
@@ -243,6 +267,7 @@ private fun SignInFormContent(
     onPasswordChanged: (String) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
     onLoginClick: () -> Unit,
+    onComingSoon: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -252,6 +277,8 @@ private fun SignInFormContent(
             onValueChange = onEmailChanged,
             label = "College or personal email",
             placeholder = "abhay.raj@campus.edu",
+            isError = uiState.emailError != null,
+            errorMessage = uiState.emailError,
             trailingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.MailOutline,
@@ -274,6 +301,8 @@ private fun SignInFormContent(
             onValueChange = onPasswordChanged,
             label = "Password",
             placeholder = "********",
+            isError = uiState.passwordError != null,
+            errorMessage = uiState.passwordError,
             trailingIcon = {
                 IconButton(onClick = onTogglePasswordVisibility) {
                     Icon(
@@ -303,7 +332,17 @@ private fun SignInFormContent(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { /* Handle forgot password */ }
+                modifier = Modifier.clickable { onComingSoon() }
+            )
+        }
+
+        if (!uiState.errorMessage.isNullOrEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = uiState.errorMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -333,7 +372,7 @@ private fun SignInFormContent(
         // Outlined "Continue with Google" Button
         SPButton(
             text = "Continue with Google",
-            onClick = onLoginClick,
+            onClick = onComingSoon,
             isOutlined = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -350,6 +389,7 @@ private fun SignUpFormContent(
     onTogglePasswordVisibility: () -> Unit,
     onToggleConfirmPasswordVisibility: () -> Unit,
     onRegisterClick: () -> Unit,
+    onComingSoon: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
@@ -359,6 +399,8 @@ private fun SignUpFormContent(
             onValueChange = onFullNameChanged,
             label = "Full name",
             placeholder = "Aarav Sharma",
+            isError = uiState.fullNameError != null,
+            errorMessage = uiState.fullNameError,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Next
@@ -374,6 +416,8 @@ private fun SignUpFormContent(
             onValueChange = onEmailChanged,
             label = "College or personal email",
             placeholder = "Abhayraj.sharma@campus.edu",
+            isError = uiState.emailError != null,
+            errorMessage = uiState.emailError,
             trailingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.MailOutline,
@@ -395,6 +439,8 @@ private fun SignUpFormContent(
             value = uiState.password,
             onValueChange = onPasswordChanged,
             label = "Password",
+            isError = uiState.passwordError != null,
+            errorMessage = uiState.passwordError,
             trailingIcon = {
                 IconButton(onClick = onTogglePasswordVisibility) {
                     Icon(
@@ -420,6 +466,8 @@ private fun SignUpFormContent(
             onValueChange = onConfirmPasswordChanged,
             placeholder = "********",
             label = "Confirm password",
+            isError = uiState.confirmPasswordError != null,
+            errorMessage = uiState.confirmPasswordError,
             trailingIcon = {
                 IconButton(onClick = onToggleConfirmPasswordVisibility) {
                     Icon(
@@ -436,6 +484,16 @@ private fun SignUpFormContent(
             ),
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (!uiState.errorMessage.isNullOrEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = uiState.errorMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -463,7 +521,7 @@ private fun SignUpFormContent(
         // Outlined "Continue with Google" Button
         SPButton(
             text = "Continue with Google",
-            onClick = onRegisterClick,
+            onClick = onComingSoon,
             isOutlined = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -489,7 +547,8 @@ fun AuthScreenSignInPreview() {
             onConfirmPasswordChanged = {},
             onToggleRegisterPasswordVisibility = {},
             onToggleConfirmPasswordVisibility = {},
-            onRegisterClick = {}
+            onRegisterClick = {},
+            onComingSoon = {}
         )
     }
 }
@@ -516,7 +575,8 @@ fun AuthScreenSignUpPreview() {
             onConfirmPasswordChanged = {},
             onToggleRegisterPasswordVisibility = {},
             onToggleConfirmPasswordVisibility = {},
-            onRegisterClick = {}
+            onRegisterClick = {},
+            onComingSoon = {}
         )
     }
 }

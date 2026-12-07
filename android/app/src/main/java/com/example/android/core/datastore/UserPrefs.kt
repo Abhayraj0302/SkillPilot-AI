@@ -18,17 +18,28 @@ private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDat
 class UserPrefs @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    companion object {
-        private val ONBOARDING_DONE_KEY = booleanPreferencesKey("onboarding_done")
+    fun onboardingDoneForUser(userId: String): Flow<Boolean> {
+        val key = booleanPreferencesKey("onboarding_done_$userId")
+        return context.userPrefsDataStore.data.map { preferences ->
+            preferences[key] ?: preferences[booleanPreferencesKey("onboarding_done")] ?: false
+        }
+    }
+
+    suspend fun setOnboardingDoneForUser(userId: String, done: Boolean) {
+        val key = booleanPreferencesKey("onboarding_done_$userId")
+        context.userPrefsDataStore.edit { preferences ->
+            preferences[key] = done
+            preferences[booleanPreferencesKey("onboarding_done")] = done
+        }
     }
 
     val onboardingDone: Flow<Boolean> = context.userPrefsDataStore.data.map { preferences ->
-        preferences[ONBOARDING_DONE_KEY] ?: false
+        preferences[booleanPreferencesKey("onboarding_done")] ?: false
     }
 
     suspend fun setOnboardingDone(done: Boolean) {
         context.userPrefsDataStore.edit { preferences ->
-            preferences[ONBOARDING_DONE_KEY] = done
+            preferences[booleanPreferencesKey("onboarding_done")] = done
         }
     }
 }

@@ -1,9 +1,9 @@
 package com.example.android.core.di
 
+import android.util.Log
 import com.example.android.BuildConfig
 import com.example.android.core.network.AuthInterceptor
 import com.example.android.core.network.TokenAuthenticator
-import com.example.android.core.util.Constants
 import com.example.android.feature.assessment.data.remote.AssessmentApi
 import com.example.android.feature.assistant.data.remote.AssistantApi
 import com.example.android.feature.auth.data.remote.AuthApi
@@ -41,7 +41,6 @@ object NetworkModule {
     @Singleton
     fun provideJson(): Json = Json {
         ignoreUnknownKeys = true
-        coerceInputValues = true
         encodeDefaults = true
     }
 
@@ -50,7 +49,7 @@ object NetworkModule {
     fun provideLoggingInterceptor(): HttpLoggingInterceptor {
         return HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BASIC
+                HttpLoggingInterceptor.Level.BODY
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
@@ -81,9 +80,12 @@ object NetworkModule {
         okHttpClient: OkHttpClient,
         json: Json
     ): Retrofit {
+        if (BuildConfig.DEBUG) {
+            Log.d("NetworkModule", "API Base URL: ${BuildConfig.API_BASE_URL}")
+        }
         val contentType = "application/json".toMediaType()
         return Retrofit.Builder()
-            .baseUrl(Constants.BASE_URL)
+            .baseUrl(BuildConfig.API_BASE_URL)
             .client(okHttpClient)
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()

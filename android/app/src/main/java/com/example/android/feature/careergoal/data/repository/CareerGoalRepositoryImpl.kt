@@ -11,4 +11,14 @@ class CareerGoalRepositoryImpl @Inject constructor(
     override suspend fun getCareerGoals(): List<CareerGoal> = emptyList()
     override suspend fun saveCareerGoal(goal: CareerGoal) {}
     override suspend fun analyzeJobDescription() {}
+    override suspend fun getAvailableRoles(): List<String> = listOf(
+        "Machine Learning Engineer",
+        "Android Developer",
+        "Data Analyst",
+        "Backend Developer",
+        "Frontend Engineer",
+        "Fullstack Developer"
+    )
+    override suspend fun getDefaultJobDescription(): String =
+        "ML Intern NovaTech\n\nPython, pandas and SQL. Understanding of statistics and model evaluation. Build reproducible ML pipelines."
 }
