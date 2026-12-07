@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,20 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
+}
+
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val localApiBaseUrl = localProperties.getProperty("api.base.url")
+val debugApiBaseUrl = if (!localApiBaseUrl.isNullOrBlank()) {
+    localApiBaseUrl.trimEnd('/') + "/"
+} else {
+    "http://10.0.2.2:8001/api/v1/"
 }
 
 android {
@@ -22,10 +38,21 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
+        }
         release {
             optimization {
                 enable = false
             }
+            val releaseUrlProp = project.findProperty("RELEASE_API_BASE_URL")?.toString()
+                ?: localProperties.getProperty("release.api.base.url")
+            val isReleaseBuildRequested = gradle.startParameter.taskNames.toSet().any { it.contains("Release", ignoreCase = true) }
+            if (isReleaseBuildRequested && (releaseUrlProp.isNullOrBlank() || !releaseUrlProp.startsWith("https://"))) {
+                throw GradleException("Release build requires a valid https URL via 'RELEASE_API_BASE_URL' property or 'release.api.base.url' in local.properties.")
+            }
+            val releaseApiBaseUrl = (releaseUrlProp?.takeIf { it.isNotBlank() } ?: "https://api.skillpilot.com/api/v1/").trimEnd('/') + "/"
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
         }
     }
     compileOptions {
@@ -77,6 +104,8 @@ dependencies {
     implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
