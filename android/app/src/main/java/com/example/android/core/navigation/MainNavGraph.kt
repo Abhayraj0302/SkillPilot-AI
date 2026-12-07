@@ -35,7 +35,12 @@ import com.example.android.feature.skills.presentation.skills.SkillsScreen
 fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     composable(Routes.Dashboard.route) {
         DashboardScreen(
-            onNavigateToRoute = { route -> navController.navigateTo(route) }
+            onNavigateToRoute = { route -> navController.navigateTo(route) },
+            onLoggedOut = {
+                navController.navigate(Routes.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
         )
     }
     composable(Routes.Profile.route) {

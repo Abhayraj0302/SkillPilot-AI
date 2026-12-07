@@ -1,6 +1,8 @@
 package com.example.android.feature.dashboard.presentation.dashboard
 
 import java.util.Locale
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +23,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,7 +41,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +69,7 @@ import com.example.android.core.ui.theme.SkillPilotBellBackground
 import com.example.android.core.ui.theme.SkillPilotBellIconTint
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
+import com.example.android.feature.auth.presentation.session.SessionViewModel
 
 @Immutable
 data class DashboardGapInfo(
@@ -71,7 +82,9 @@ data class DashboardGapInfo(
 fun DashboardScreen(
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
-    onNavigateToRoute: (String) -> Unit = {}
+    sessionViewModel: SessionViewModel = hiltViewModel(),
+    onNavigateToRoute: (String) -> Unit = {},
+    onLoggedOut: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val topGaps = remember(uiState.topGaps) {
@@ -92,7 +105,10 @@ fun DashboardScreen(
         recommendedOpportunityRole = uiState.recommendedOpportunityRole,
         recommendedOpportunityCompany = uiState.recommendedOpportunityCompany,
         recommendedOpportunityMatch = uiState.recommendedOpportunityMatch,
-        onNavigateToRoute = onNavigateToRoute
+        onNavigateToRoute = onNavigateToRoute,
+        onLogoutClick = {
+            sessionViewModel.logout(onSuccess = onLoggedOut)
+        }
     )
 }
 
@@ -116,11 +132,15 @@ fun DashboardScreenContent(
     recommendedOpportunityRole: String = "ML Intern",
     recommendedOpportunityCompany: String = "NovaTech • Pune",
     recommendedOpportunityMatch: Int = 78,
-    onNavigateToRoute: (String) -> Unit = {}
+    onNavigateToRoute: (String) -> Unit = {},
+    onLogoutClick: () -> Unit = {}
 ) {
     val animatedReadinessScore by rememberCountUp(target = readinessScore)
     val animatedGapCount by rememberCountUp(target = gapCount)
     val animatedMatchScore by rememberCountUp(target = recommendedOpportunityMatch)
+
+    var isMenuExpanded by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -141,19 +161,64 @@ fun DashboardScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Avatar Circle
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.skillPilotColors.avatar,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp)
-                            )
+                    // Avatar Circle with Logout Dropdown Menu
+                    Box {
+                        Surface(
+                            onClick = { isMenuExpanded = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.skillPilotColors.avatar,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = stringResource(R.string.profile),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = isMenuExpanded,
+                            onDismissRequest = { isMenuExpanded = false },
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(20.dp)
+                                )
+                                .padding(4.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.15f),
+                                onClick = {
+                                    isMenuExpanded = false
+                                    showLogoutDialog = true
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = stringResource(R.string.log_out),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -504,6 +569,61 @@ fun DashboardScreenContent(
             }
 
             Spacer(modifier = Modifier.height(32.dp))
+        }
+
+        if (showLogoutDialog) {
+            AlertDialog(
+                onDismissRequest = { showLogoutDialog = false },
+                title = {
+                    Text(
+                        text = stringResource(R.string.log_out_confirmation_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.log_out_confirmation_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showLogoutDialog = false
+                            onLogoutClick()
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.log_out),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { showLogoutDialog = false },
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(24.dp)
+            )
         }
     }
 }

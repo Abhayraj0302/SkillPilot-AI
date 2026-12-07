@@ -7,6 +7,11 @@
     <string name="why_this">Why this?</string>
     <string name="why_this_click_label">Explain confidence rating</string>
     <string name="continue_button">Continue</string>
+    <string name="log_out">Log out</string>
+    <string name="log_out_confirmation_title">Log out</string>
+    <string name="log_out_confirmation_message">Are you sure you want to log out of SkillPilot?</string>
+    <string name="cancel">Cancel</string>
+    <string name="profile">Profile</string>
 
     <!-- Dashboard -->
     <string name="dashboard_title">Your\nDashboard</string>
