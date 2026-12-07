@@ -1,5 +1,4 @@
 from typing import Any, Mapping, Optional
-
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -31,13 +30,18 @@ def _error_response(
     details: Any = None,
     headers: Optional[Mapping[str, str]] = None,
 ) -> JSONResponse:
-    error: dict[str, Any] = {"code": code, "message": message}
-    if details is not None:
-        error["details"] = jsonable_encoder(details)
+    response_headers = dict(headers) if headers else {}
+    if status_code == 429 and not any(key.lower() == "retry-after" for key in response_headers):
+        response_headers["Retry-After"] = "60"
+    error: dict[str, Any] = {
+        "code": "RATE_LIMITED" if status_code == 429 else code,
+        "message": message,
+        "details": jsonable_encoder(details) if details is not None else None,
+    }
     return JSONResponse(
         status_code=status_code,
         content={"success": False, "error": error},
-        headers=dict(headers) if headers else None,
+        headers=response_headers or None,
     )
 
 
@@ -52,7 +56,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
         message = str(detail.get("message", "Request failed"))
         details = detail.get("details")
     else:
-        code = f"HTTP_{exc.status_code}"
+        code = "RATE_LIMITED" if exc.status_code == 429 else f"HTTP_{exc.status_code}"
         message = str(detail)
         details = None
     return _error_response(exc.status_code, code, message, details, exc.headers)
@@ -67,7 +71,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    return _error_response(500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred")
+    request_id = request.scope.get("state", {}).get("request_id")
+    headers = {"X-Request-ID": request_id} if request_id else None
+    return _error_response(
+        500,
+        "INTERNAL_SERVER_ERROR",
+        "An unexpected error occurred",
+        headers=headers,
+    )
 
 
 def register_exception_handlers(app: FastAPI) -> None:

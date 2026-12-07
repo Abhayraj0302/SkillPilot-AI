@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
+import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
 import com.example.android.core.ui.theme.SkillPilotTheme
@@ -172,7 +172,7 @@ fun ProfileSetupScreenContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             // College Dropdown Selector
-            DropdownSelector(
+            RoleDropdownSelector(
                 label = stringResource(R.string.college_label),
                 selectedValue = uiState.college,
                 options = uiState.collegeOptions,
@@ -182,7 +182,7 @@ fun ProfileSetupScreenContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Branch Dropdown Selector
-            DropdownSelector(
+            RoleDropdownSelector(
                 label = stringResource(R.string.branch_label),
                 selectedValue = uiState.branch,
                 options = uiState.branchOptions,
@@ -192,7 +192,7 @@ fun ProfileSetupScreenContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Year of Study Dropdown Selector
-            DropdownSelector(
+            RoleDropdownSelector(
                 label = stringResource(R.string.year_of_study_label),
                 selectedValue = uiState.yearOfStudy,
                 options = uiState.yearOptions,
@@ -202,7 +202,7 @@ fun ProfileSetupScreenContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Target Role Dropdown Selector
-            DropdownSelector(
+            RoleDropdownSelector(
                 label = stringResource(R.string.target_role_label),
                 selectedValue = uiState.targetRole,
                 options = uiState.roleOptions,
@@ -230,107 +230,6 @@ fun ProfileSetupScreenContent(
             enabled = !uiState.isLoading,
             modifier = Modifier.fillMaxWidth()
         )
-    }
-}
-
-@Composable
-private fun DropdownSelector(
-    label: String,
-    selectedValue: String,
-    options: List<String>,
-    onOptionSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    val filteredOptions = remember(searchQuery, options) {
-        if (searchQuery.isBlank()) {
-            options
-        } else {
-            options.filter { it.contains(searchQuery, ignoreCase = true) }
-        }
-    }
-
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Box {
-            Surface(
-                onClick = {
-                    searchQuery = ""
-                    expanded = true
-                },
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = selectedValue,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = "Select $label",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier
-                    .fillMaxWidth(0.88f)
-                    .heightIn(max = 300.dp)
-            ) {
-                if (options.size > 5) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search $label...", fontSize = 13.sp) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-
-                if (filteredOptions.isEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text("No results found", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = {}
-                    )
-                } else {
-                    filteredOptions.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(text = option) },
-                            onClick = {
-                                onOptionSelected(option)
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

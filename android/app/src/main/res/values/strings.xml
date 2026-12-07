@@ -64,4 +64,43 @@
     <string name="year_of_study_label">Year of study</string>
     <string name="target_role_label">Target role</string>
     <string name="specify_target_role">Specify target role</string>
+
+    <!-- Roadmap / AI Career Analysis -->
+    <string name="ai_career_analysis_title">AI Career Analysis</string>
+    <string name="ai_career_analysis_headline">AI Career\nAnalysis</string>
+    <string name="ai_career_analysis_subtitle">Turn your experience into a clear career plan</string>
+    <string name="upload_your_resume">Upload your resume</string>
+    <string name="upload_resume_hint">PDF or DOCX • up to 10 MB</string>
+    <string name="or_divider">or</string>
+    <string name="continue_with_existing_profile">Continue with existing profile</string>
+    <string name="suggested_targets_header">Suggested targets</string>
+    <string name="privacy_secure_note">Your data is secure and private</string>
+    <string name="start_career_analysis">Start career analysis</string>
+    <string name="more_options">More options</string>
+    <string name="retry">Retry</string>
+    <string name="no_suggested_targets">No suggested targets available.</string>
+
+    <!-- Career Goal / Choose Your Target -->
+    <string name="choose_your_target_title">Choose your target</string>
+    <string name="where_do_you_want_to_go_headline">Where do you\nwant to go?</string>
+    <string name="where_do_you_want_to_go_subtitle">Compare your evidence with a role or a specific job description.</string>
+    <string name="tab_target_role">Target role</string>
+    <string name="tab_paste_job_description">Paste job description</string>
+    <string name="select_a_role_label">Select a role</string>
+    <string name="or_paste_job_description_label">Or paste a job description</string>
+    <string name="job_description_disclaimer">Use job text only. Remove personal or confidential information before pasting.</string>
+    <string name="analyse_my_skill_gaps">Analyse my skill gaps</string>
+    <string name="no_career_goals_available">No target roles available.</string>
+
+    <!-- Skill Gap / Your Skill Gaps -->
+    <string name="your_skill_gaps_title">Your skill gaps</string>
+    <string name="readiness_headline_format">%1$s\nreadiness</string>
+    <string name="matched_label">matched</string>
+    <string name="partial_label">partial</string>
+    <string name="missing_label">missing</string>
+    <string name="match_status_matched">Matched</string>
+    <string name="match_status_partial">Partial</string>
+    <string name="match_status_missing">Missing</string>
+    <string name="missing_evidence_note">Missing evidence is not the same as missing skill.</string>
+    <string name="no_skill_gaps_available">No skill gaps found.</string>
 </resources>

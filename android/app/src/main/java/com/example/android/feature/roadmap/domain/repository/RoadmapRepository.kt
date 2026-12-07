@@ -7,4 +7,5 @@ interface RoadmapRepository {
     suspend fun generateRoadmap(): Roadmap
     suspend fun getRoadmap(): Roadmap
     suspend fun updateRoadmapItem(item: RoadmapItem)
+    suspend fun getSuggestedTargets(): List<String>
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.datastore.UserPrefs
 import com.example.android.core.navigation.AppNavGraph
+import com.example.android.core.network.SessionManager
 import com.example.android.core.ui.theme.SkillPilotTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var userPrefs: UserPrefs
 
+    @Inject
+    lateinit var sessionManager: SessionManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -30,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 AppNavGraph(
                     tokenManager = tokenManager,
                     userPrefs = userPrefs,
+                    sessionManager = sessionManager,
                     modifier = Modifier.fillMaxSize()
                 )
             }

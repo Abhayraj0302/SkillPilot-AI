@@ -1,5 +1,5 @@
 from math import ceil
-from typing import Generic, Optional, TypeVar
+from typing import Any, Generic, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -8,8 +8,19 @@ T = TypeVar("T")
 
 class ApiResponse(BaseModel, Generic[T]):
     success: bool = True
-    data: T
-    message: Optional[str] = None
+    message: str | None = None
+    data: T | None = None
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    details: Any | None = None
+
+
+class ErrorResponse(BaseModel):
+    success: Literal[False] = False
+    error: ErrorDetail
 
 
 class PageResponse(BaseModel, Generic[T]):

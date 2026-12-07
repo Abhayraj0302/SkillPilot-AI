@@ -1,47 +1,57 @@
-from typing import Any
-
 from fastapi import Depends
-from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.exceptions import ApiException
 from app.core.security import decode_token
+from app.modules.identity.models import Role, User
+from app.modules.identity.service import get_user_by_id
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/identity/login")
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict[str, Any]:
-    try:
-        payload = decode_token(token)
-    except JWTError as exc:
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> User:
+    if credentials is None:
         raise ApiException(
             status_code=401,
-            code="INVALID_TOKEN",
-            message="Could not validate credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
-
-    if not payload.get("sub") or payload.get("type") != "access":
-        raise ApiException(
-            status_code=401,
-            code="INVALID_TOKEN",
-            message="Could not validate credentials",
+            code="UNAUTHORIZED",
+            message="Authentication required",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return payload
+
+    payload = decode_token(credentials.credentials, expected_type="access")
+    user_id = payload.get("sub")
+    if not isinstance(user_id, str) or not user_id:
+        raise ApiException(
+            status_code=401,
+            code="INVALID_TOKEN",
+            message="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = await get_user_by_id(user_id)
+    if user is None:
+        raise ApiException(
+            status_code=401,
+            code="UNAUTHORIZED",
+            message="User account was not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not user.is_active:
+        raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
+    return user
 
 
-def require_role(*roles: str):
+def require_role(*roles: Role | str):
     if not roles:
         raise ValueError("At least one role is required")
 
-    async def role_checker(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-        user_roles = current_user.get("roles", [])
-        if isinstance(user_roles, str):
-            user_roles = [user_roles]
-        if current_user.get("role"):
-            user_roles = [*user_roles, current_user["role"]]
-        if not set(roles).intersection(user_roles):
+    allowed_roles = {role.value if isinstance(role, Role) else role for role in roles}
+
+    async def role_checker(current_user: User = Depends(get_current_user)) -> User:
+        current_role = current_user.role.value if isinstance(current_user.role, Role) else current_user.role
+        if current_role not in allowed_roles:
             raise ApiException(status_code=403, code="FORBIDDEN", message="Insufficient permissions")
         return current_user
 

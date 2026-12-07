@@ -3,8 +3,10 @@ package com.example.android.feature.auth.presentation.register
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.util.Validators
-import com.example.android.feature.auth.domain.repository.AuthRepository
+import com.example.android.feature.auth.domain.usecase.RegisterUseCase
+import com.example.android.feature.auth.util.AuthErrorMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +16,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val registerUseCase: RegisterUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterUiState())
@@ -24,7 +26,8 @@ class RegisterViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 fullName = fullName,
-                fullNameError = null
+                fullNameError = null,
+                errorMessage = null
             )
         }
     }
@@ -33,7 +36,8 @@ class RegisterViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 email = email,
-                emailError = null
+                emailError = null,
+                errorMessage = null
             )
         }
     }
@@ -42,7 +46,8 @@ class RegisterViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 password = password,
-                passwordError = null
+                passwordError = null,
+                errorMessage = null
             )
         }
     }
@@ -51,7 +56,8 @@ class RegisterViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 confirmPassword = confirmPassword,
-                confirmPasswordError = null
+                confirmPasswordError = null,
+                errorMessage = null
             )
         }
     }
@@ -69,18 +75,40 @@ class RegisterViewModel @Inject constructor(
     }
 
     fun register(onSuccess: () -> Unit) {
-        val email = _uiState.value.email.trim()
+        if (_uiState.value.isLoading) return
+
+        val rawFullName = _uiState.value.fullName
+        val fullName = rawFullName.trim()
+        val rawEmail = _uiState.value.email
+        val email = rawEmail.trim().lowercase()
         val password = _uiState.value.password
         val confirmPassword = _uiState.value.confirmPassword
 
-        val emailError = if (email.isNotEmpty() && !Validators.isValidEmail(email)) "Please enter a valid email address" else null
-        val passwordError = if (password.isNotEmpty() && !Validators.isValidPassword(password)) "Password must be at least 6 characters" else null
-        val confirmPasswordError = if (password.isNotEmpty() && confirmPassword != password) "Passwords do not match" else null
+        val fullNameError = when {
+            rawFullName.isBlank() -> "Full name is required"
+            !Validators.isValidFullName(fullName) -> "Full name must be between 2 and 80 characters"
+            else -> null
+        }
+        val emailError = when {
+            rawEmail.isBlank() -> "Email is required"
+            !Validators.isValidEmail(email) -> "Please enter a valid email address"
+            else -> null
+        }
+        val passwordError = when {
+            password.isBlank() -> "Password is required"
+            !Validators.isValidPassword(password) -> "Password must be 8-64 characters with at least one letter and one digit"
+            else -> null
+        }
+        val confirmPasswordError = when {
+            confirmPassword.isBlank() -> "Please confirm your password"
+            confirmPassword != password -> "Passwords do not match"
+            else -> null
+        }
 
-        if (emailError != null || passwordError != null || confirmPasswordError != null) {
+        if (fullNameError != null || emailError != null || passwordError != null || confirmPasswordError != null) {
             _uiState.update { currentState ->
                 currentState.copy(
-                    fullNameError = null,
+                    fullNameError = fullNameError,
                     emailError = emailError,
                     passwordError = passwordError,
                     confirmPasswordError = confirmPasswordError,
@@ -91,13 +119,32 @@ class RegisterViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { currentState -> currentState.copy(isLoading = true) }
+            _uiState.update { currentState ->
+                currentState.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    fullNameError = null,
+                    emailError = null,
+                    passwordError = null,
+                    confirmPasswordError = null
+                )
+            }
             try {
-                authRepository.register()
+                registerUseCase(fullName = fullName, email = email, password = password)
                 _uiState.update { currentState -> currentState.copy(isLoading = false) }
                 onSuccess()
-            } catch (_: Exception) {
-                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val errorResult = AuthErrorMapper.mapError(e)
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        errorMessage = errorResult.errorMessage,
+                        emailError = errorResult.emailError ?: currentState.emailError,
+                        passwordError = errorResult.passwordError ?: currentState.passwordError,
+                        fullNameError = errorResult.fullNameError ?: currentState.fullNameError
+                    )
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.example.android.core.di
 
 import android.content.Context
 import com.example.android.core.datastore.TokenManager
+import com.example.android.core.datastore.TokenManagerImpl
 import com.example.android.core.datastore.UserPrefs
 import dagger.Module
 import dagger.Provides
@@ -18,7 +19,7 @@ object DataStoreModule {
     @Singleton
     fun provideTokenManager(
         @ApplicationContext context: Context
-    ): TokenManager = TokenManager(context)
+    ): TokenManager = TokenManagerImpl(context)
 
     @Provides
     @Singleton

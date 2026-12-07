@@ -39,7 +39,13 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         )
     }
     composable(Routes.Profile.route) {
-        ProfileScreen()
+        ProfileScreen(
+            onLoggedOut = {
+                navController.navigate(Routes.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        )
     }
     composable(Routes.EditProfile.route) {
         EditProfileScreen()
@@ -72,19 +78,27 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         ParsedResumeReviewScreen()
     }
     composable(Routes.CareerGoal.route) {
-        CareerGoalScreen()
+        CareerGoalScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.JobDescription.route) {
         JobDescriptionScreen()
     }
     composable(Routes.SkillGap.route) {
-        SkillGapScreen()
+        SkillGapScreen(
+            onNavigateBack = { navController.popBackStack() }
+        )
     }
     composable(Routes.GapDetail.route) {
         GapDetailScreen()
     }
     composable(Routes.Roadmap.route) {
-        RoadmapScreen()
+        RoadmapScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.RoadmapItem.route) {
         RoadmapItemScreen()

@@ -14,4 +14,5 @@ class RoadmapRepositoryImpl @Inject constructor(
     override suspend fun generateRoadmap(): Roadmap = Roadmap()
     override suspend fun getRoadmap(): Roadmap = Roadmap()
     override suspend fun updateRoadmapItem(item: RoadmapItem) {}
+    override suspend fun getSuggestedTargets(): List<String> = listOf("ML Engineer", "Android Developer", "Data Analyst")
 }

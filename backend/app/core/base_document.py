@@ -11,3 +11,11 @@ def utc_now() -> datetime:
 class BaseDocument(Document):
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
+
+    async def save(self, *args, **kwargs):
+        self.updated_at = utc_now()
+        return await super().save(*args, **kwargs)
+
+    async def replace(self, *args, **kwargs):
+        self.updated_at = utc_now()
+        return await super().replace(*args, **kwargs)
