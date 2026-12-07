@@ -24,3 +24,18 @@ google-services.json
 *.jks
 *.keystore
 *.zip
+
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
