@@ -6,7 +6,9 @@ import com.example.android.feature.profile.data.remote.ProfileApi
 import com.example.android.feature.profile.domain.model.AcademicRecord
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.repository.ProfileRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class ProfileRepositoryImpl @Inject constructor(
@@ -17,8 +19,8 @@ class ProfileRepositoryImpl @Inject constructor(
 
     private var cachedProfile: StudentProfile? = null
 
-    override suspend fun getProfile(): StudentProfile {
-        cachedProfile?.let { return it }
+    override suspend fun getProfile(): StudentProfile = withContext(Dispatchers.IO) {
+        cachedProfile?.let { return@withContext it }
 
         val storedName = tokenManager.userFullName.firstOrNull()?.takeIf { it.isNotBlank() }
         val storedEmail = tokenManager.userEmail.firstOrNull()?.takeIf { it.isNotBlank() }
@@ -43,15 +45,15 @@ class ProfileRepositoryImpl @Inject constructor(
             isResumeVerified = true
         )
         cachedProfile = profile
-        return profile
+        profile
     }
 
-    override suspend fun updateProfile(profile: StudentProfile) {
+    override suspend fun updateProfile(profile: StudentProfile) = withContext(Dispatchers.IO) {
         cachedProfile = profile
         tokenManager.saveUser(profile.id, profile.email, profile.fullName)
     }
 
-    override suspend fun updateAcademicRecord(record: AcademicRecord) {
+    override suspend fun updateAcademicRecord(record: AcademicRecord) = withContext(Dispatchers.IO) {
         val current = getProfile()
         val updated = current.copy(
             college = record.college.ifBlank { current.college },

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 object Motion {
     const val FADE_DURATION_MS = 220
@@ -48,18 +49,26 @@ object Motion {
     val Linear = LinearEasing
 }
 
+private var cachedIsReducedMotion: Boolean? = null
+private val reducedMotionLock = Any()
+
 @Composable
 fun rememberIsReducedMotion(): Boolean {
     val context = LocalContext.current
     return remember(context) {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Exception) {
-            false
+        cachedIsReducedMotion ?: synchronized(reducedMotionLock) {
+            cachedIsReducedMotion ?: try {
+                val isZero = Settings.Global.getFloat(
+                    context.applicationContext.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                ) == 0f
+                cachedIsReducedMotion = isZero
+                isZero
+            } catch (_: Exception) {
+                cachedIsReducedMotion = false
+                false
+            }
         }
     }
 }
@@ -104,6 +113,7 @@ fun rememberCountUp(target: Int): State<Int> {
 
     LaunchedEffect(target) {
         if (!hasAnimated) {
+            delay(150) // Stagger count-up animation so it starts after content is shown and doesn't contend with first frame layout, shimmer, cross-fade, and bottom-bar slide
             animatable.animateTo(
                 targetValue = target.toFloat(),
                 animationSpec = tween(durationMillis = Motion.COUNT_UP_DURATION_MS, easing = Motion.Linear)
