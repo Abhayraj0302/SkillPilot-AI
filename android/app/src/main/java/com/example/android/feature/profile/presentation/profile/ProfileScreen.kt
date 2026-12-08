@@ -317,8 +317,8 @@ fun ProfileScreenContent(
                                     Spacer(modifier = Modifier.height(10.dp))
 
                                     ProfileInfoRow(
-                                        label = stringResource(R.string.year_of_study_label),
-                                        value = profile.yearOfStudy
+                                        label = stringResource(R.string.semester_label),
+                                        value = profile.semester
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -660,7 +660,7 @@ fun ProfileScreenSuccessPreview() {
                     email = "aarav.sharma@college.edu",
                     college = "Indian Institute of Technology",
                     branch = "Artificial Intelligence & ML",
-                    yearOfStudy = "2nd Year • Semester 4",
+                    semester = "Semester 4",
                     cgpa = "8.8 / 10.0",
                     targetRole = "ML Engineer",
                     resumeFileName = "Aarav_Sharma_Resume.pdf",
@@ -682,7 +682,7 @@ fun ProfileScreenNoResumePreview() {
                     email = "aarav.sharma@college.edu",
                     college = "Indian Institute of Technology",
                     branch = "Artificial Intelligence & ML",
-                    yearOfStudy = "2nd Year • Semester 4",
+                    semester = "Semester 4",
                     cgpa = "8.8 / 10.0",
                     targetRole = "ML Engineer",
                     resumeFileName = "",

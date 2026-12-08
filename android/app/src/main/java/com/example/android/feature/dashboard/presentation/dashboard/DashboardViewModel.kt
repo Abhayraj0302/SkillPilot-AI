@@ -55,7 +55,7 @@ class DashboardViewModel @Inject constructor(
                     _uiState.value.userName
                 }
 
-                val semesterStr = formatSemester(profile.yearOfStudy)
+                val semesterStr = formatSemester(profile.semester)
                 val userDetailsStr = if (semesterStr.isNotBlank()) {
                     semesterStr
                 } else {

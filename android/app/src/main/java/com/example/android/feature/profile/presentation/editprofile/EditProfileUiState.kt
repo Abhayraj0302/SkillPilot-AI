@@ -8,7 +8,7 @@ data class EditProfileUiState(
     val email: String = "",
     val college: String = "",
     val branch: String = "",
-    val yearOfStudy: String = "",
+    val semester: String = "",
     val cgpa: String = "",
     val targetRole: String = "",
     val customTargetRole: String = "",
@@ -20,7 +20,7 @@ data class EditProfileUiState(
         "B.Tech Electronics & Communication",
         "Other"
     ),
-    val yearOptions: List<String> = listOf(
+    val semesterOptions: List<String> = listOf(
         "Semester 1",
         "Semester 2",
         "Semester 3",

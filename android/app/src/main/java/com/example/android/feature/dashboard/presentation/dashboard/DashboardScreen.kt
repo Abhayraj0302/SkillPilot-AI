@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -67,7 +68,7 @@ import com.example.android.feature.auth.presentation.session.SessionViewModel
 @Immutable
 data class DashboardGapInfo(
     val name: String,
-    val status: String,
+    val status:String,
     val isAssessed: Boolean
 )
 
@@ -80,6 +81,11 @@ fun DashboardScreen(
     onLoggedOut: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadUserProfile()
+    }
+
     val topGaps = remember(uiState.topGaps) {
         uiState.topGaps.map { DashboardGapInfo(it.name, it.status, it.isAssessed) }
     }
@@ -437,8 +443,7 @@ fun DashboardScreenContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth()
                             .padding(20.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically

@@ -30,7 +30,7 @@ data class ProfileSetupUiState(
     val fullName: String = "",
     val college: String = "Sahyadri Institute of Technology",
     val branch: String = "B.Tech Artificial Intelligence",
-    val yearOfStudy: String = "1st year",
+    val semester: String = "Semester 4",
     val targetRole: String = "ML Engineer",
     val customTargetRole: String = "",
     val collegeOptions: List<String> = PredefinedColleges.list,
@@ -41,12 +41,15 @@ data class ProfileSetupUiState(
         "B.Tech Electronics & Communication",
         "Other"
     ),
-    val yearOptions: List<String> = listOf(
-        "1st year",
-        "2nd year",
-        "3rd year",
-        "4th year",
-        "Postgraduate"
+    val semesterOptions: List<String> = listOf(
+        "Semester 1",
+        "Semester 2",
+        "Semester 3",
+        "Semester 4",
+        "Semester 5",
+        "Semester 6",
+        "Semester 7",
+        "Semester 8"
     ),
     val roleOptions: List<String> = listOf(
         "ML Engineer",

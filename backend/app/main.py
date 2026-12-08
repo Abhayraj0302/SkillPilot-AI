@@ -25,6 +25,7 @@ MODULE_NAMES = (
     "document",
     "privacy",
     "organization",
+    "profile",
 )
 
 
@@ -65,6 +66,8 @@ def create_app() -> FastAPI:
         tag = "Auth" if module_name == "identity" else module_name.title()
         api_v1_router.include_router(module_router, prefix=prefix, tags=[tag])
     application.include_router(api_v1_router, prefix="/api/v1")
+    profile_router = import_module("app.modules.profile.router").router
+    application.include_router(profile_router, prefix="/api/profile", tags=["Profile"])
 
     @application.get("/health", response_model=ApiResponse[dict[str, str]], tags=["Health"])
     async def health() -> ApiResponse[dict[str, str]]:

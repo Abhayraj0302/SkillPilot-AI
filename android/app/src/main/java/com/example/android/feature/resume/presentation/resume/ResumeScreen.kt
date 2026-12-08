@@ -283,7 +283,7 @@ fun ResumeScreen(
                                         color = ResumeTextSub
                                     )
                                     Text(
-                                        text = "${profile.branch} | ${profile.yearOfStudy} (CGPA: ${profile.cgpa})",
+                                        text = "${profile.branch} | ${profile.semester} (CGPA: ${profile.cgpa})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ResumeTextMuted
                                     )

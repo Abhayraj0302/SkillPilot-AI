@@ -54,7 +54,7 @@ fun ProfileSetupScreen(
         onFullNameChanged = viewModel::onFullNameChanged,
         onCollegeSelected = viewModel::onCollegeSelected,
         onBranchSelected = viewModel::onBranchSelected,
-        onYearOfStudySelected = viewModel::onYearOfStudySelected,
+        onSemesterSelected = viewModel::onSemesterSelected,
         onTargetRoleSelected = viewModel::onTargetRoleSelected,
         onCustomTargetRoleChanged = viewModel::onCustomTargetRoleChanged,
         onContinueClick = { viewModel.saveProfile(onContinueClick) },
@@ -70,7 +70,7 @@ fun ProfileSetupScreenContent(
     onFullNameChanged: (String) -> Unit,
     onCollegeSelected: (String) -> Unit,
     onBranchSelected: (String) -> Unit,
-    onYearOfStudySelected: (String) -> Unit,
+    onSemesterSelected: (String) -> Unit,
     onTargetRoleSelected: (String) -> Unit,
     onCustomTargetRoleChanged: (String) -> Unit,
     onContinueClick: () -> Unit,
@@ -176,12 +176,12 @@ fun ProfileSetupScreenContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Year of Study Dropdown Selector
+            // Semester Dropdown Selector
             RoleDropdownSelector(
-                label = stringResource(R.string.year_of_study_label),
-                selectedValue = uiState.yearOfStudy,
-                options = uiState.yearOptions,
-                onOptionSelected = onYearOfStudySelected
+                label = stringResource(R.string.semester_label),
+                selectedValue = uiState.semester,
+                options = uiState.semesterOptions,
+                onOptionSelected = onSemesterSelected
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -227,7 +227,7 @@ fun ProfileSetupScreenPreview() {
             onFullNameChanged = {},
             onCollegeSelected = {},
             onBranchSelected = {},
-            onYearOfStudySelected = {},
+            onSemesterSelected = {},
             onTargetRoleSelected = {},
             onCustomTargetRoleChanged = {},
             onContinueClick = {},

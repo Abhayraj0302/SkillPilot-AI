@@ -205,3 +205,65 @@ def test_auth_route_contract_lifecycle(auth_client: TestClient) -> None:
         json={"refresh_token": independent_data["refresh_token"]},
     )
     assert_error_envelope(revoked_session, 401, "INVALID_TOKEN", "Invalid or expired token")
+
+
+def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestClient) -> None:
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "profile-contract@example.com",
+            "password": "StrongPass123",
+            "full_name": "Profile Contract",
+        },
+    )
+    registered = assert_success_envelope(registration, 201)
+    headers = {"Authorization": f"Bearer {registered['access_token']}"}
+
+    unauthorized = auth_client.get("/api/profile")
+    assert_error_envelope(unauthorized, 401, "UNAUTHORIZED", "Authentication required")
+
+    initial_profile = auth_client.get("/api/profile", headers=headers)
+    initial_data = assert_success_envelope(initial_profile, 200)
+    assert set(initial_data) == {"id", "fullName", "email", "metadata"}
+    assert initial_data["fullName"] == "Profile Contract"
+    assert initial_data["metadata"] == {
+        "college": None,
+        "branch": None,
+        "yearOfStudy": None,
+        "cgpa": None,
+        "targetRole": None,
+        "resumeFileName": None,
+        "resumeUploadedDate": None,
+        "isResumeVerified": None,
+    }
+
+    updated_profile = auth_client.patch(
+        "/api/profile",
+        headers=headers,
+        json={
+            "metadata": {
+                "college": "Indian Institute of Technology",
+                "branch": "Artificial Intelligence & ML",
+                "yearOfStudy": "Semester 4",
+                "isResumeVerified": False,
+            }
+        },
+    )
+    updated_data = assert_success_envelope(updated_profile, 200)
+    assert updated_data["metadata"]["college"] == "Indian Institute of Technology"
+    assert updated_data["metadata"]["yearOfStudy"] == "Semester 4"
+    assert updated_data["metadata"]["isResumeVerified"] is False
+
+    partial_update = auth_client.patch(
+        "/api/v1/profile",
+        headers=headers,
+        json={"metadata": {"cgpa": "8.8 / 10.0", "targetRole": "ML Engineer"}},
+    )
+    partial_data = assert_success_envelope(partial_update, 200)
+    assert partial_data["metadata"]["college"] == "Indian Institute of Technology"
+    assert partial_data["metadata"]["cgpa"] == "8.8 / 10.0"
+    assert partial_data["metadata"]["targetRole"] == "ML Engineer"
+    assert partial_data["metadata"]["isResumeVerified"] is False
+
+    fetched_versioned_profile = auth_client.get("/api/v1/profile", headers=headers)
+    assert assert_success_envelope(fetched_versioned_profile, 200) == partial_data

@@ -6,7 +6,7 @@ data class StudentProfile(
     val email: String = "",
     val college: String = "",
     val branch: String = "",
-    val yearOfStudy: String = "",
+    val semester: String = "",
     val cgpa: String = "",
     val targetRole: String = "",
     val resumeFileName: String = "",

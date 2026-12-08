@@ -40,14 +40,14 @@ class EditProfileViewModel @Inject constructor(
                 }
                 val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
 
-                val semesterOptions = _uiState.value.yearOptions
+                val semesterOptions = _uiState.value.semesterOptions
                 val mappedSemester = when {
-                    profile.yearOfStudy in semesterOptions -> profile.yearOfStudy
-                    profile.yearOfStudy.contains("Semester", ignoreCase = true) -> {
-                        val num = Regex("\\d+").find(profile.yearOfStudy)?.value
-                        if (num != null && num.toIntOrNull() in 1..8) "Semester $num" else profile.yearOfStudy
+                    profile.semester in semesterOptions -> profile.semester
+                    profile.semester.contains("Semester", ignoreCase = true) -> {
+                        val num = Regex("\\d+").find(profile.semester)?.value
+                        if (num != null && num.toIntOrNull() in 1..8) "Semester $num" else profile.semester
                     }
-                    else -> profile.yearOfStudy
+                    else -> profile.semester
                 }
 
                 _uiState.update { currentState ->
@@ -57,7 +57,7 @@ class EditProfileViewModel @Inject constructor(
                         email = profile.email,
                         college = profile.college,
                         branch = profile.branch,
-                        yearOfStudy = mappedSemester,
+                        semester = mappedSemester,
                         cgpa = profile.cgpa,
                         targetRole = selectedTargetRole,
                         customTargetRole = customRole,
@@ -92,8 +92,8 @@ class EditProfileViewModel @Inject constructor(
         _uiState.update { it.copy(branch = branch) }
     }
 
-    fun onYearOfStudySelected(yearOfStudy: String) {
-        _uiState.update { it.copy(yearOfStudy = yearOfStudy) }
+    fun onSemesterSelected(semester: String) {
+        _uiState.update { it.copy(semester = semester) }
     }
 
     fun onCgpaChanged(cgpa: String) {
@@ -132,7 +132,7 @@ class EditProfileViewModel @Inject constructor(
                     email = original.email.ifBlank { currentState.email.trim() },
                     college = currentState.college,
                     branch = currentState.branch,
-                    yearOfStudy = currentState.yearOfStudy,
+                    semester = currentState.semester,
                     cgpa = original.cgpa,
                     targetRole = finalTargetRole,
                     resumeFileName = if (original.resumeFileName.isNotEmpty()) {

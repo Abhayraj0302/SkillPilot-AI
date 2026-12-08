@@ -46,7 +46,7 @@ class DashboardViewModelTest {
             email = "rohan@example.com",
             college = "IIT Bombay",
             branch = "Computer Science",
-            yearOfStudy = "3rd year",
+            semester = "Semester 6",
             targetRole = "Backend Engineer"
         )
 

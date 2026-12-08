@@ -34,9 +34,9 @@ class AcademicDetailsViewModel @Inject constructor(
                 val profile = getProfileUseCase()
                 val semesterOptions = _uiState.value.semesterOptions
                 val initialSemester = when {
-                    profile.yearOfStudy in semesterOptions -> profile.yearOfStudy
-                    profile.yearOfStudy.contains("Semester", ignoreCase = true) -> {
-                        val num = Regex("\\d+").find(profile.yearOfStudy)?.value
+                    profile.semester in semesterOptions -> profile.semester
+                    profile.semester.contains("Semester", ignoreCase = true) -> {
+                        val num = Regex("\\d+").find(profile.semester)?.value
                         if (num != null && num.toIntOrNull() in 1..8) "Semester $num" else "Semester 4"
                     }
                     else -> "Semester 4"

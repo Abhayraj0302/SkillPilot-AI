@@ -70,10 +70,10 @@ fun ProfileHeaderCard(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                if (profile.yearOfStudy.isNotEmpty()) {
+                if (profile.semester.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = profile.yearOfStudy,
+                        text = profile.semester,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

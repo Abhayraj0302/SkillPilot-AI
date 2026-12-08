@@ -1,10 +1,10 @@
 package com.example.android.feature.profile.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "profiles")
-// Expanded database schema to store comprehensive student profile and academic details
 data class ProfileEntity(
     @PrimaryKey
     val id: String = "1",
@@ -12,7 +12,7 @@ data class ProfileEntity(
     val email: String = "",
     val college: String = "",
     val branch: String = "",
-    val yearOfStudy: String = "",
+    @ColumnInfo(name = "yearOfStudy") val semester: String = "",
     val cgpa: String = "",
     val targetRole: String = "",
     val resumeFileName: String = "",

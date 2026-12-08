@@ -34,7 +34,7 @@ class ProfileSetupViewModel @Inject constructor(
                             fullName = profile.fullName,
                             college = profile.college.ifBlank { state.college },
                             branch = profile.branch.ifBlank { state.branch },
-                            yearOfStudy = profile.yearOfStudy.ifBlank { state.yearOfStudy },
+                            semester = profile.semester.ifBlank { state.semester },
                             targetRole = profile.targetRole.ifBlank { state.targetRole }
                         )
                     }
@@ -61,9 +61,9 @@ class ProfileSetupViewModel @Inject constructor(
         }
     }
 
-    fun onYearOfStudySelected(yearOfStudy: String) {
+    fun onSemesterSelected(semester: String) {
         _uiState.update { currentState ->
-            currentState.copy(yearOfStudy = yearOfStudy)
+            currentState.copy(semester = semester)
         }
     }
 
@@ -95,7 +95,7 @@ class ProfileSetupViewModel @Inject constructor(
                     fullName = currentState.fullName.ifBlank { existing.fullName },
                     college = currentState.college,
                     branch = currentState.branch,
-                    yearOfStudy = currentState.yearOfStudy,
+                    semester = currentState.semester,
                     targetRole = finalRole
                 )
                 updateProfileUseCase(updated)
