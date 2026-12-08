@@ -14,23 +14,37 @@ sealed class Routes(val route: String) {
     object EditProfile : Routes("edit_profile")
     object AcademicDetails : Routes("academic_details")
     object Skills : Routes("skills")
-    object SkillDetail : Routes("skill_detail")
+    object SkillDetail : Routes("skill_detail/{skillId}") {
+        fun createRoute(skillId: String) = "skill_detail/$skillId"
+    }
     object AddSkill : Routes("add_skill")
     object AssessmentList : Routes("assessment_list")
-    object Quiz : Routes("quiz")
-    object Result : Routes("result")
+    object Quiz : Routes("quiz/{assessmentId}") {
+        fun createRoute(assessmentId: String) = "quiz/$assessmentId"
+    }
+    object Result : Routes("result/{attemptId}") {
+        fun createRoute(attemptId: String) = "result/$attemptId"
+    }
     object Resume : Routes("resume")
     object ParsedResumeReview : Routes("parsed_resume_review")
     object CareerGoal : Routes("career_goal")
     object JobDescription : Routes("job_description")
     object SkillGap : Routes("skill_gap")
-    object GapDetail : Routes("gap_detail")
+    object GapDetail : Routes("gap_detail/{gapId}") {
+        fun createRoute(gapId: String) = "gap_detail/$gapId"
+    }
     object Roadmap : Routes("roadmap")
-    object RoadmapItem : Routes("roadmap_item")
+    object RoadmapItem : Routes("roadmap_item/{itemId}") {
+        fun createRoute(itemId: String) = "roadmap_item/$itemId"
+    }
     object Learning : Routes("learning")
-    object ResourceDetail : Routes("resource_detail")
+    object ResourceDetail : Routes("resource_detail/{resourceId}") {
+        fun createRoute(resourceId: String) = "resource_detail/$resourceId"
+    }
     object OpportunityList : Routes("opportunity_list")
-    object OpportunityDetail : Routes("opportunity_detail")
+    object OpportunityDetail : Routes("opportunity_detail/{opportunityId}") {
+        fun createRoute(opportunityId: String) = "opportunity_detail/$opportunityId"
+    }
     object MyApplications : Routes("my_applications")
     object Portfolio : Routes("portfolio")
     object AddProject : Routes("add_project")

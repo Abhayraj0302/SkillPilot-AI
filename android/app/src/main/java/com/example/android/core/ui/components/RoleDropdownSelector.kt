@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
@@ -80,9 +79,8 @@ fun RoleDropdownSelector(
         if (label.isNotEmpty()) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(6.dp))
         }
@@ -121,9 +119,7 @@ fun RoleDropdownSelector(
                         Text(
                             text = selectedValue.ifEmpty { placeholder },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 15.sp
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
@@ -177,7 +173,7 @@ fun RoleDropdownSelector(
                                         OutlinedTextField(
                                             value = searchQuery,
                                             onValueChange = { searchQuery = it },
-                                            placeholder = { Text("Search...", fontSize = 13.sp) },
+                                            placeholder = { Text("Search...", style = MaterialTheme.typography.bodySmall) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(16.dp),
                                             modifier = Modifier
@@ -189,8 +185,8 @@ fun RoleDropdownSelector(
                                     if (filteredOptions.isEmpty()) {
                                         Text(
                                             text = "No options found",
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 14.sp,
                                             modifier = Modifier.padding(16.dp)
                                         )
                                     } else {
@@ -211,22 +207,13 @@ fun RoleDropdownSelector(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Text(
                                                         text = option,
                                                         style = MaterialTheme.typography.bodyLarge,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        fontSize = 15.sp
-                                                    )
-
-                                                    Text(
-                                                        text = "#role",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                                        fontSize = 12.sp
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                        color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                 }
                                             }

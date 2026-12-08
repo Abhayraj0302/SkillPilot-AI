@@ -46,7 +46,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.core.ui.components.SPButton
@@ -152,10 +151,8 @@ fun AuthScreenContent(
                 Column {
                     Text(
                         text = if (tab == AuthTab.SIGN_IN) "Welcome back" else "Create an account",
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 30.sp
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -163,8 +160,7 @@ fun AuthScreenContent(
                     Text(
                         text = if (tab == AuthTab.SIGN_IN) "Your progress, right where you left it." else "Start building evidence for your career.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 15.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -251,11 +247,10 @@ fun AuthScreenContent(
         // Terms & Privacy Footer
         Text(
             text = "By continuing, you agree to our Terms and Privacy Policy.",
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-            fontSize = 12.sp
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

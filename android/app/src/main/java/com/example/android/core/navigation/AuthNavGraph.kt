@@ -19,13 +19,12 @@ fun NavGraphBuilder.authNavGraph(
 ) {
     val navigateOnLoginSuccess = {
         val userId = runBlocking { tokenManager.userId.first() }
-        val onboardingDone = if (!userId.isNullOrEmpty()) {
-            runBlocking { userPrefs.onboardingDoneForUser(userId).first() }
+        if (!userId.isNullOrEmpty()) {
+            runBlocking { userPrefs.setOnboardingDoneForUser(userId, true) }
         } else {
-            runBlocking { userPrefs.onboardingDone.first() }
+            runBlocking { userPrefs.setOnboardingDone(true) }
         }
-        val targetRoute = if (onboardingDone) Routes.Dashboard.route else Routes.ProfileSetup.route
-        navController.navigate(targetRoute) {
+        navController.navigate(Routes.Dashboard.route) {
             popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
             launchSingleTop = true
         }
@@ -40,12 +39,24 @@ fun NavGraphBuilder.authNavGraph(
 
     composable(Routes.Login.route) {
         LoginScreen(
+            onNavigateToRegister = {
+                navController.navigate(Routes.Register.route) {
+                    popUpTo(Routes.Login.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            },
             onLoginSuccess = navigateOnLoginSuccess,
             onRegisterSuccess = navigateToProfileSetup
         )
     }
     composable(Routes.Register.route) {
         RegisterScreen(
+            onNavigateToLogin = {
+                navController.navigate(Routes.Login.route) {
+                    popUpTo(Routes.Register.route) { inclusive = true }
+                    launchSingleTop = true
+                }
+            },
             onLoginSuccess = navigateOnLoginSuccess,
             onRegisterSuccess = navigateToProfileSetup
         )

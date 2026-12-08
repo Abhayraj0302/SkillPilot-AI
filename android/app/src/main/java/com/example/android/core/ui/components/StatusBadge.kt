@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
 
@@ -50,7 +49,6 @@ fun StatusBadge(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (tone == BadgeTone.Verified) FontWeight.Bold else FontWeight.Normal,
             color = textColor,
-            fontSize = 11.sp,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }

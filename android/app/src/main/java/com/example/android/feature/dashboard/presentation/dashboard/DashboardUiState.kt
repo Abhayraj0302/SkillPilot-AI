@@ -11,8 +11,9 @@ data class SkillGapItem(
 
 @Immutable
 data class DashboardUiState(
-    val userName: String = "Aarav",
-    val userDetails: String = "B.Tech AI • 2nd year",
+    val greetingPrefix: String = "Welcome back",
+    val userName: String = "Student",
+    val userDetails: String = "2nd year",
     val readinessScore: Int = 62,
     val gapCount: Int = 3,
     val targetRole: String = "ML Engineer",
@@ -27,5 +28,6 @@ data class DashboardUiState(
     val recommendedOpportunityRole: String = "ML Intern",
     val recommendedOpportunityCompany: String = "NovaTech • Pune",
     val recommendedOpportunityMatch: Int = 78,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null
 )

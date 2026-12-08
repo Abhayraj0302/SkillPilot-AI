@@ -99,4 +99,26 @@ class EnvelopeParsingTest {
             assertEquals(500, e.httpStatus)
         }
     }
+
+    @Test
+    fun testNullDataThrowsApiExceptionForNonUnitType() {
+        val jsonString = """{"success":true,"message":null,"data":null}"""
+        val response = Response.success(json.decodeFromString<ApiResponse<String>>(jsonString))
+
+        try {
+            response.unwrapOrThrow(json)
+            fail("Expected ApiException for null data on non-Unit type")
+        } catch (e: ApiException) {
+            assertEquals("NULL_DATA", e.code)
+            assertEquals("Response data is null", e.message)
+        }
+    }
+
+    @Test
+    fun testUnwrapUnitOrThrowSuccessWithNullData() {
+        val jsonString = """{"success":true,"message":"Done","data":null}"""
+        val response = Response.success(json.decodeFromString<ApiResponse<Unit>>(jsonString))
+
+        response.unwrapUnitOrThrow(json)
+    }
 }

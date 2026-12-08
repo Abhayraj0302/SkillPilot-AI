@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import com.example.android.core.ui.components.ProvideShimmerProgress
 
 private val LightColorScheme = lightColorScheme(
     primary = Color(0xFF191B18),
@@ -23,7 +24,7 @@ private val LightColorScheme = lightColorScheme(
     surface = Color(0xFFF7F9F4),
     onSurface = Color(0xFF191B18),
     surfaceVariant = Color(0xFFE2E6DC),
-    onSurfaceVariant = Color(0xFF6E7269),
+    onSurfaceVariant = Color(0xFF5B5F56),
     outline = Color(0xFFDCE0D5),
     outlineVariant = Color(0xFFDCE0D5)
 )
@@ -38,11 +39,13 @@ fun SkillPilotTheme(
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalSkillPilotExtendedColors provides LightExtendedColors) {
-        MaterialTheme(
-            colorScheme = LightColorScheme,
-            typography = Typography,
-            shapes = Shapes,
-            content = content
-        )
+        ProvideShimmerProgress {
+            MaterialTheme(
+                colorScheme = LightColorScheme,
+                typography = Typography,
+                shapes = Shapes,
+                content = content
+            )
+        }
     }
 }

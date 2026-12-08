@@ -38,11 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
@@ -128,10 +125,8 @@ fun CareerGoalScreenContent(
 
                     Text(
                         text = stringResource(R.string.choose_your_target_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Normal,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 18.sp,
                         modifier = Modifier.semantics { heading() }
                     )
 
@@ -207,11 +202,8 @@ fun CareerGoalScreenContent(
                     // Headline
                     Text(
                         text = stringResource(R.string.where_do_you_want_to_go_headline),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Normal,
+                        style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 32.sp,
-                        lineHeight = 38.sp,
                         modifier = Modifier.semantics { heading() }
                     )
 
@@ -221,8 +213,7 @@ fun CareerGoalScreenContent(
                     Text(
                         text = stringResource(R.string.where_do_you_want_to_go_subtitle),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 15.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -241,9 +232,8 @@ fun CareerGoalScreenContent(
                     // Job Description Input Box Section
                     Text(
                         text = stringResource(R.string.or_paste_job_description_label),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -271,10 +261,8 @@ fun CareerGoalScreenContent(
                     // Disclaimer Hint
                     Text(
                         text = stringResource(R.string.job_description_disclaimer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))

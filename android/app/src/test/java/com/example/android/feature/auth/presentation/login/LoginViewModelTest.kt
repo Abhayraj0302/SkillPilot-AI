@@ -62,8 +62,8 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun login_invalidEmail_setsEmailError() {
-        viewModel.onEmailChanged("invalid-email")
+    fun login_blankEmail_setsEmailError() {
+        viewModel.onEmailChanged("   ")
         viewModel.onPasswordChanged("Password123")
 
         var successCalled = false
@@ -74,15 +74,30 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun login_invalidPassword_setsPasswordError() {
+    fun login_blankPassword_setsPasswordError() {
         viewModel.onEmailChanged("user@example.com")
-        viewModel.onPasswordChanged("short")
+        viewModel.onPasswordChanged("")
 
         var successCalled = false
         viewModel.login { successCalled = true }
 
         assertNotNull(viewModel.uiState.value.passwordError)
         assertFalse(successCalled)
+    }
+
+    @Test
+    fun login_legacyPasswordFormat_callsUseCaseAndTriggersSuccess() {
+        viewModel.onEmailChanged("user@example.com")
+        viewModel.onPasswordChanged("short")
+
+        var successCalled = false
+        viewModel.login { successCalled = true }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("user@example.com", repository.lastEmail)
+        assertEquals("short", repository.lastPassword)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertTrue(successCalled)
     }
 
     @Test

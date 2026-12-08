@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.android.core.datastore.TokenManager
@@ -40,7 +38,8 @@ fun AppNavGraph(
     navController: NavHostController = rememberNavController()
 ) {
     val startDestination by produceState<String?>(initialValue = null, tokenManager, userPrefs) {
-        val token = tokenManager.accessToken.first()
+        tokenManager.hydrate()
+        val token = tokenManager.cachedAccessToken ?: tokenManager.accessToken.first()
         val userId = tokenManager.userId.first()
         val onboardingDone = if (!userId.isNullOrEmpty()) {
             userPrefs.onboardingDoneForUser(userId).first()
@@ -48,7 +47,7 @@ fun AppNavGraph(
             userPrefs.onboardingDone.first()
         }
         value = when {
-            token.isNullOrEmpty() -> Routes.Login.route
+            token.isNullOrEmpty() -> Routes.Welcome.route
             !onboardingDone -> Routes.ProfileSetup.route
             else -> Routes.Dashboard.route
         }
@@ -106,9 +105,6 @@ fun AppNavGraph(
             popEnterTransition = NavTransitions.popEnterTransition,
             popExitTransition = NavTransitions.popExitTransition
         ) {
-            composable(Routes.Splash.route) {
-                Text("Splash")
-            }
             authNavGraph(navController, tokenManager, userPrefs)
             onboardingNavGraph(navController)
             mainNavGraph(navController)

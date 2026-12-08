@@ -1,41 +1,724 @@
 package com.example.android.feature.profile.presentation.profile
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.android.R
+import com.example.android.core.navigation.Routes
+import com.example.android.core.ui.components.EmptyState
+import com.example.android.core.ui.components.ErrorView
+import com.example.android.core.ui.components.Motion
+import com.example.android.core.ui.components.ProfileHeaderCard
+import com.example.android.core.ui.components.ProfileNavigationItem
+import com.example.android.core.ui.components.ResumeUploadCard
 import com.example.android.core.ui.components.SPButton
+import com.example.android.core.ui.components.SPCard
+import com.example.android.core.ui.components.SkeletonBlock
+import com.example.android.core.ui.theme.RobotoMono
+import com.example.android.core.ui.theme.SkillPilotTheme
+import com.example.android.core.ui.theme.Spacing
+import com.example.android.core.util.FeatureFlags
 import com.example.android.feature.auth.presentation.session.SessionViewModel
+import com.example.android.feature.profile.domain.model.StudentProfile
 
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
+    viewModel: ProfileViewModel = hiltViewModel(),
     sessionViewModel: SessionViewModel = hiltViewModel(),
+    onNavigateToRoute: (String) -> Unit = {},
     onLoggedOut: () -> Unit = {}
 ) {
-    Column(
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadProfile()
+    }
+
+    ProfileScreenContent(
+        uiState = uiState,
+        onNavigateToRoute = onNavigateToRoute,
+        onLogoutClick = { showLogoutDialog = true },
+        onRetryClick = viewModel::loadProfile,
+        onUploadResume = { fileName, fileUri ->
+            viewModel.updateResume(fileName, fileUri)
+        },
         modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("ProfileScreen")
-        Spacer(modifier = Modifier.height(16.dp))
-        SPButton(
-            text = "Log out",
-            onClick = {
-                sessionViewModel.logout(onSuccess = onLoggedOut)
+    )
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.log_out_confirmation_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
             },
-            isOutlined = true
+            text = {
+                Text(
+                    text = stringResource(R.string.log_out_confirmation_message),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        sessionViewModel.logout(onSuccess = onLoggedOut)
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.log_out),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreenContent(
+    uiState: ProfileUiState,
+    modifier: Modifier = Modifier,
+    onNavigateToRoute: (String) -> Unit = {},
+    onLogoutClick: () -> Unit = {},
+    onRetryClick: () -> Unit = {},
+    onUploadResume: (fileName: String, fileUri: String?) -> Unit = { _, _ -> }
+) {
+    val context = LocalContext.current
+    val profile = uiState.profile
+
+    var showResumeOptionsSheet by remember { mutableStateOf(false) }
+    var showUploadSourceSheet by remember { mutableStateOf(false) }
+
+    val drivePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            val fileName = getFileNameFromUri(context, it) ?: "Google_Drive_Resume.pdf"
+            onUploadResume(fileName, it.toString())
+            Toast.makeText(context, "Resume uploaded from Google Drive: $fileName", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val downloadsPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            val fileName = getFileNameFromUri(context, it) ?: "Uploaded_Resume.pdf"
+            onUploadResume(fileName, it.toString())
+            Toast.makeText(context, "Resume uploaded: $fileName", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize()
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
+                .padding(horizontal = Spacing.xl, vertical = Spacing.sm)
+        ) {
+            // Headline
+            Text(
+                text = stringResource(R.string.profile_headline),
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            AnimatedContent(
+                targetState = uiState,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
+                    fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
+                },
+                contentKey = { state ->
+                    when {
+                        state.isLoading -> 0
+                        state.errorMessage != null -> 1
+                        state.profile == null -> 2
+                        else -> 3
+                    }
+                },
+                label = "ProfileContentTransition"
+            ) { currentState ->
+                val currentProfile = currentState.profile
+                when {
+                    currentState.isLoading -> {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            SkeletonBlock(
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(120.dp)
+                            )
+                            SkeletonBlock(
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                            )
+                            SkeletonBlock(
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                            )
+                        }
+                    }
+
+                    currentState.errorMessage != null -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(300.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ErrorView(
+                                message = currentState.errorMessage,
+                                onRetry = onRetryClick
+                            )
+                        }
+                    }
+
+                    currentProfile == null -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(300.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyState(
+                                message = stringResource(R.string.profile_not_found)
+                            )
+                        }
+                    }
+
+                    else -> {
+                        val profile = currentProfile
+                        val hasUploadedResume = profile.resumeFileName.isNotBlank()
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // 1. Profile Header Hero Card
+                            ProfileHeaderCard(
+                                profile = profile,
+                                onEditClick = { onNavigateToRoute(Routes.EditProfile.route) }
+                            )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            // 2. Academic Summary Card
+                            SPCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(20.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.academic_details_header),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    ProfileInfoRow(
+                                        label = stringResource(R.string.college_label),
+                                        value = profile.college
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    ProfileInfoRow(
+                                        label = stringResource(R.string.branch_label),
+                                        value = profile.branch
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    ProfileInfoRow(
+                                        label = stringResource(R.string.year_of_study_label),
+                                        value = profile.yearOfStudy
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    ProfileInfoRow(
+                                        label = stringResource(R.string.cgpa_label),
+                                        value = profile.cgpa,
+                                        isMonospace = true
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            // 3. Resume & Documents Card
+                            ResumeUploadCard(
+                                title = if (hasUploadedResume) {
+                                    stringResource(R.string.resume_documents_header)
+                                } else {
+                                    stringResource(R.string.no_resume_uploaded_title)
+                                },
+                                subtitle = if (hasUploadedResume) {
+                                    if (profile.resumeUploadedDate.isNotBlank()) {
+                                        "${profile.resumeUploadedDate} • Tap to view or update"
+                                    } else {
+                                        "Uploaded • Tap to view or update"
+                                    }
+                                } else {
+                                    stringResource(R.string.no_resume_uploaded_subtitle)
+                                },
+                                uploadedFileName = if (hasUploadedResume) profile.resumeFileName else null,
+                                onClick = {
+                                    if (hasUploadedResume) {
+                                        showResumeOptionsSheet = true
+                                    } else {
+                                        showUploadSourceSheet = true
+                                    }
+                                }
+                            )
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            // 4. Account Settings & Navigation List
+                            Text(
+                                text = stringResource(R.string.account_settings_header),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ProfileNavigationItem(
+                                    title = stringResource(R.string.edit_profile_label),
+                                    icon = Icons.Outlined.Person,
+                                    onClick = { onNavigateToRoute(Routes.EditProfile.route) }
+                                )
+
+                                ProfileNavigationItem(
+                                    title = stringResource(R.string.academic_details_item_label),
+                                    icon = Icons.Outlined.School,
+                                    onClick = { onNavigateToRoute(Routes.AcademicDetails.route) }
+                                )
+
+                                ProfileNavigationItem(
+                                    title = stringResource(R.string.privacy_security_label),
+                                    icon = Icons.Outlined.Lock,
+                                    onClick = {
+                                        if (FeatureFlags.ENABLE_STUB_SCREENS) {
+                                            onNavigateToRoute(Routes.Privacy.route)
+                                        }
+                                    }
+                                )
+
+                                ProfileNavigationItem(
+                                    title = stringResource(R.string.settings_label),
+                                    icon = Icons.Outlined.Settings,
+                                    onClick = {
+                                        if (FeatureFlags.ENABLE_STUB_SCREENS) {
+                                            onNavigateToRoute(Routes.Settings.route)
+                                        }
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(28.dp))
+
+                            // Log Out Action Button (Red & White combo)
+                            SPButton(
+                                text = stringResource(R.string.log_out),
+                                onClick = onLogoutClick,
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = Color.White,
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.padding(end = 8.dp)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    }       }
+            }
+        }
+    }
+
+    // Modal Bottom Sheet 1: Resume Actions (View Resume vs Upload New Resume)
+    if (showResumeOptionsSheet && profile != null) {
+        ModalBottomSheet(
+            onDismissRequest = { showResumeOptionsSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp, top = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.resume_options_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = profile.resumeFileName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
+                )
+
+                // Option 1: View Resume
+                OptionItemRow(
+                    icon = Icons.Outlined.Visibility,
+                    title = stringResource(R.string.view_uploaded_resume),
+                    subtitle = stringResource(R.string.view_uploaded_resume_desc),
+                    onClick = {
+                        showResumeOptionsSheet = false
+                        var openedExternally = false
+                        val uriString = profile.resumeUri
+                        if (!uriString.isNullOrBlank()) {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(Uri.parse(uriString), "application/pdf")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(intent)
+                                openedExternally = true
+                            } catch (_: Exception) {}
+                        }
+                        if (!openedExternally) {
+                            onNavigateToRoute(Routes.Resume.route)
+                        }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Option 2: Upload New Resume
+                OptionItemRow(
+                    icon = Icons.Outlined.FileUpload,
+                    title = stringResource(R.string.upload_new_resume),
+                    subtitle = stringResource(R.string.upload_new_resume_desc),
+                    onClick = {
+                        showResumeOptionsSheet = false
+                        showUploadSourceSheet = true
+                    }
+                )
+            }
+        }
+    }
+
+    // Modal Bottom Sheet 2: Choose Upload Source (Google Drive vs Downloads / Local Storage)
+    if (showUploadSourceSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showUploadSourceSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp, top = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.choose_upload_source),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.choose_upload_source_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
+                )
+
+                // Option 1: Google Drive
+                OptionItemRow(
+                    icon = Icons.Outlined.Cloud,
+                    title = stringResource(R.string.upload_from_google_drive),
+                    subtitle = stringResource(R.string.upload_from_google_drive_desc),
+                    onClick = {
+                        showUploadSourceSheet = false
+                        drivePickerLauncher.launch("application/pdf")
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Option 2: Downloads / Local Storage
+                OptionItemRow(
+                    icon = Icons.Outlined.Download,
+                    title = stringResource(R.string.upload_from_downloads),
+                    subtitle = stringResource(R.string.upload_from_downloads_desc),
+                    onClick = {
+                        showUploadSourceSheet = false
+                        downloadsPickerLauncher.launch("application/pdf")
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionItemRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private fun getFileNameFromUri(context: Context, uri: Uri): String? {
+    var fileName: String? = null
+    if (uri.scheme == "content") {
+        try {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index != -1) {
+                        fileName = cursor.getString(index)
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+    }
+    if (fileName.isNullOrBlank()) {
+        fileName = uri.lastPathSegment?.substringAfterLast('/')
+    }
+    return fileName
+}
+
+@Composable
+private fun ProfileInfoRow(
+    label: String,
+    value: String,
+    isMonospace: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = if (isMonospace) RobotoMono else MaterialTheme.typography.bodyMedium.fontFamily,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
+}
+
+@Preview(name = "Profile Content Success", showBackground = true, showSystemUi = true)
+@Composable
+fun ProfileScreenSuccessPreview() {
+    SkillPilotTheme {
+        ProfileScreenContent(
+            uiState = ProfileUiState(
+                profile = StudentProfile(
+                    fullName = "Aarav Sharma",
+                    email = "aarav.sharma@college.edu",
+                    college = "Indian Institute of Technology",
+                    branch = "Artificial Intelligence & ML",
+                    yearOfStudy = "2nd Year • Semester 4",
+                    cgpa = "8.8 / 10.0",
+                    targetRole = "ML Engineer",
+                    resumeFileName = "Aarav_Sharma_Resume.pdf",
+                    resumeUploadedDate = "Uploaded Dec 4, 2026"
+                )
+            )
+        )
+    }
+}
+
+@Preview(name = "Profile Content No Resume", showBackground = true, showSystemUi = true)
+@Composable
+fun ProfileScreenNoResumePreview() {
+    SkillPilotTheme {
+        ProfileScreenContent(
+            uiState = ProfileUiState(
+                profile = StudentProfile(
+                    fullName = "Aarav Sharma",
+                    email = "aarav.sharma@college.edu",
+                    college = "Indian Institute of Technology",
+                    branch = "Artificial Intelligence & ML",
+                    yearOfStudy = "2nd Year • Semester 4",
+                    cgpa = "8.8 / 10.0",
+                    targetRole = "ML Engineer",
+                    resumeFileName = "",
+                    resumeUploadedDate = ""
+                )
+            )
+        )
+    }
+}
+
+@Preview(name = "Profile Content Loading", showBackground = true, showSystemUi = true)
+@Composable
+fun ProfileScreenLoadingPreview() {
+    SkillPilotTheme {
+        ProfileScreenContent(
+            uiState = ProfileUiState(isLoading = true)
+        )
+    }
+}
+
+@Preview(name = "Profile Content Error", showBackground = true, showSystemUi = true)
+@Composable
+fun ProfileScreenErrorPreview() {
+    SkillPilotTheme {
+        ProfileScreenContent(
+            uiState = ProfileUiState(errorMessage = "Failed to load profile details")
+        )
+    }
+}
+
+@Preview(name = "Profile Content Empty", showBackground = true, showSystemUi = true)
+@Composable
+fun ProfileScreenEmptyPreview() {
+    SkillPilotTheme {
+        ProfileScreenContent(
+            uiState = ProfileUiState(profile = null)
         )
     }
 }

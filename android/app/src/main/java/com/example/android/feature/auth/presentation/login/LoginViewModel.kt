@@ -2,7 +2,6 @@ package com.example.android.feature.auth.presentation.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.android.core.util.Validators
 import com.example.android.feature.auth.domain.usecase.LoginUseCase
 import com.example.android.feature.auth.util.AuthErrorMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,16 +54,8 @@ class LoginViewModel @Inject constructor(
         val email = rawEmail.trim().lowercase()
         val password = _uiState.value.password
 
-        val emailError = when {
-            rawEmail.isBlank() -> "Email is required"
-            !Validators.isValidEmail(email) -> "Please enter a valid email address"
-            else -> null
-        }
-        val passwordError = when {
-            password.isBlank() -> "Password is required"
-            !Validators.isValidPassword(password) -> "Password must be 8-64 characters with at least one letter and one digit"
-            else -> null
-        }
+        val emailError = if (rawEmail.isBlank()) "Email is required" else null
+        val passwordError = if (password.isBlank()) "Password is required" else null
 
         if (emailError != null || passwordError != null) {
             _uiState.update { currentState ->

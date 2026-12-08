@@ -2,7 +2,9 @@ package com.example.android.core.navigation
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.example.android.feature.assessment.presentation.assessmentlist.AssessmentListScreen
 import com.example.android.feature.assessment.presentation.quiz.QuizScreen
 import com.example.android.feature.assessment.presentation.result.ResultScreen
@@ -45,6 +47,7 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     }
     composable(Routes.Profile.route) {
         ProfileScreen(
+            onNavigateToRoute = { route -> navController.navigateTo(route) },
             onLoggedOut = {
                 navController.navigate(Routes.Login.route) {
                     popUpTo(0) { inclusive = true }
@@ -53,10 +56,14 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         )
     }
     composable(Routes.EditProfile.route) {
-        EditProfileScreen()
+        EditProfileScreen(
+            onNavigateBack = { navController.popBackStack() }
+        )
     }
     composable(Routes.AcademicDetails.route) {
-        AcademicDetailsScreen()
+        AcademicDetailsScreen(
+            onNavigateBack = { navController.popBackStack() }
+        )
     }
     composable(Routes.Skills.route) {
         SkillsScreen(
@@ -64,20 +71,31 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
             onNavigateToRoute = { route -> navController.navigateTo(route) }
         )
     }
-    composable(Routes.SkillDetail.route) {
+    composable(
+        route = Routes.SkillDetail.route,
+        arguments = listOf(navArgument("skillId") { type = NavType.StringType; defaultValue = "skill_1" })
+    ) {
         SkillDetailScreen()
     }
     composable(Routes.AssessmentList.route) {
         AssessmentListScreen()
     }
-    composable(Routes.Quiz.route) {
+    composable(
+        route = Routes.Quiz.route,
+        arguments = listOf(navArgument("assessmentId") { type = NavType.StringType; defaultValue = "quiz_1" })
+    ) {
         QuizScreen()
     }
-    composable(Routes.Result.route) {
+    composable(
+        route = Routes.Result.route,
+        arguments = listOf(navArgument("attemptId") { type = NavType.StringType; defaultValue = "attempt_1" })
+    ) {
         ResultScreen()
     }
     composable(Routes.Resume.route) {
-        ResumeScreen()
+        ResumeScreen(
+            onNavigateBack = { navController.popBackStack() }
+        )
     }
     composable(Routes.ParsedResumeReview.route) {
         ParsedResumeReviewScreen()
@@ -96,7 +114,10 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
             onNavigateBack = { navController.popBackStack() }
         )
     }
-    composable(Routes.GapDetail.route) {
+    composable(
+        route = Routes.GapDetail.route,
+        arguments = listOf(navArgument("gapId") { type = NavType.StringType; defaultValue = "gap_1" })
+    ) {
         GapDetailScreen()
     }
     composable(Routes.Roadmap.route) {
@@ -105,23 +126,41 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
             onNavigateToRoute = { route -> navController.navigateTo(route) }
         )
     }
-    composable(Routes.RoadmapItem.route) {
+    composable(
+        route = Routes.RoadmapItem.route,
+        arguments = listOf(navArgument("itemId") { type = NavType.StringType; defaultValue = "item_1" })
+    ) {
         RoadmapItemScreen()
     }
     composable(Routes.Learning.route) {
         LearningScreen()
     }
-    composable(Routes.ResourceDetail.route) {
+    composable(
+        route = Routes.ResourceDetail.route,
+        arguments = listOf(navArgument("resourceId") { type = NavType.StringType; defaultValue = "res_1" })
+    ) {
         ResourceDetailScreen()
     }
     composable(Routes.OpportunityList.route) {
-        OpportunityListScreen()
+        OpportunityListScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
-    composable(Routes.OpportunityDetail.route) {
-        OpportunityDetailScreen()
+    composable(
+        route = Routes.OpportunityDetail.route,
+        arguments = listOf(navArgument("opportunityId") { type = NavType.StringType; defaultValue = "opp_1" })
+    ) {
+        OpportunityDetailScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.MyApplications.route) {
-        MyApplicationsScreen()
+        MyApplicationsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.Portfolio.route) {
         PortfolioScreen()
@@ -133,7 +172,10 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         ChatScreen()
     }
     composable(Routes.Notifications.route) {
-        NotificationsScreen()
+        NotificationsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.Settings.route) {
         SettingsScreen()

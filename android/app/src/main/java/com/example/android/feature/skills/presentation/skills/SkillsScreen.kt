@@ -3,6 +3,7 @@ package com.example.android.feature.skills.presentation.skills
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,10 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -33,10 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
@@ -48,6 +47,7 @@ import com.example.android.core.ui.components.badgeToneFor
 import com.example.android.core.ui.components.rememberCountUp
 import com.example.android.core.ui.theme.RobotoMono
 import com.example.android.core.ui.theme.SkillPilotTheme
+import com.example.android.core.util.FeatureFlags
 import com.example.android.feature.skills.presentation.addskill.AddSkillScreen
 
 @Composable
@@ -128,10 +128,8 @@ fun SkillsScreenContent(
                     // Top Title
                     Text(
                         text = stringResource(R.string.my_skill_profile),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Normal,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 18.sp,
                         modifier = Modifier.semantics { heading() }
                     )
 
@@ -160,131 +158,126 @@ fun SkillsScreenContent(
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = 24.dp,
+                end = 24.dp,
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Main Headline
-            Text(
-                text = stringResource(R.string.skills_headline),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 32.sp,
-                lineHeight = 38.sp,
-                modifier = Modifier.semantics { heading() }
-            )
+            item(key = "header") {
+                Column {
+                    // Main Headline
+                    Text(
+                        text = stringResource(R.string.skills_headline),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
+                    )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            // Metrics Row (8 Skills, 3 Verified)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Total Skills Pill
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
+                    // Metrics Row (8 Skills, 3 Verified)
                     Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = animatedTotalSkillsCount.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontFamily = RobotoMono,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontSize = 22.sp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.skills_count_label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontSize = 15.sp
-                        )
-                    }
-                }
+                        // Total Skills Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = animatedTotalSkillsCount.toString(),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontFamily = RobotoMono,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.skills_count_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
 
-                // Verified Pill
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = animatedVerifiedCount.toString(),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontFamily = RobotoMono,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontSize = 22.sp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.verified_count_label),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 15.sp
-                        )
+                        // Verified Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = animatedVerifiedCount.toString(),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontFamily = RobotoMono,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.verified_count_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
             if (uiState.isLoading) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                items(
+                    count = 3,
+                    key = { "skeleton_$it" }
                 ) {
-                    repeat(3) {
-                        SkeletonBlock(
-                            shape = RoundedCornerShape(24.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(96.dp)
-                        )
-                    }
+                    SkeletonBlock(
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(96.dp)
+                    )
                 }
             } else {
                 // Categories and Skill Item Cards
                 uiState.categories.forEach { category ->
-                    Text(
-                        text = category.categoryName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        category.skills.forEach { skill ->
-                            SkillCard(
-                                skill = skill,
-                                onClick = { onNavigateToRoute(Routes.SkillDetail.route) }
-                            )
-                        }
+                    item(key = "category_header_${category.categoryName}") {
+                        Text(
+                            text = category.categoryName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    items(
+                        items = category.skills,
+                        key = { "${category.categoryName}_${it.name}" }
+                    ) { skill ->
+                        SkillCard(
+                            skill = skill,
+                            onClick = {
+                                if (FeatureFlags.ENABLE_STUB_SCREENS) {
+                                    onNavigateToRoute(Routes.SkillDetail.createRoute(skill.name))
+                                }
+                            },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -311,9 +304,7 @@ private fun SkillCard(
                 Text(
                     text = skill.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontSize = 17.sp
+                    color = MaterialTheme.colorScheme.onBackground
                 )
 
                 // Status Badge
@@ -327,9 +318,8 @@ private fun SkillCard(
 
             Text(
                 text = skill.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Progress bar if available

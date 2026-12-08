@@ -6,7 +6,7 @@ import javax.inject.Inject
 class MarkReadUseCase @Inject constructor(
     private val repository: NotificationsRepository
 ) {
-    operator fun invoke() {
-        TODO("Not yet implemented")
+    suspend operator fun invoke(id: String) {
+        repository.markRead(id)
     }
 }

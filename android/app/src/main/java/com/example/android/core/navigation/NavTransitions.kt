@@ -3,9 +3,6 @@ package com.example.android.core.navigation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,38 +10,32 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NavBackStackEntry
+import com.example.android.core.ui.components.Motion
 
 object NavTransitions {
-    private const val DURATION = 220
-    private const val TAB_FADE_OUT_DURATION = 90
-    private const val TAB_FADE_IN_DURATION = 180
-    private const val TAB_FADE_IN_DELAY = 90
-
-    private val EmphasizedEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
-
     private fun isTopLevel(route: String?): Boolean {
         return (route != null) && topLevelRoutes.contains(route)
     }
 
     private val tabEnterTransition: EnterTransition = fadeIn(
         animationSpec = tween(
-            durationMillis = TAB_FADE_IN_DURATION,
-            delayMillis = TAB_FADE_IN_DELAY,
-            easing = FastOutSlowInEasing
+            durationMillis = Motion.TAB_FADE_IN_DURATION_MS,
+            delayMillis = Motion.TAB_FADE_IN_DELAY_MS,
+            easing = Motion.FastOutSlowIn
         )
     ) + scaleIn(
         initialScale = 0.96f,
         animationSpec = tween(
-            durationMillis = TAB_FADE_IN_DURATION,
-            delayMillis = TAB_FADE_IN_DELAY,
-            easing = FastOutSlowInEasing
+            durationMillis = Motion.TAB_FADE_IN_DURATION_MS,
+            delayMillis = Motion.TAB_FADE_IN_DELAY_MS,
+            easing = Motion.FastOutSlowIn
         )
     )
 
     private val tabExitTransition: ExitTransition = fadeOut(
         animationSpec = tween(
-            durationMillis = TAB_FADE_OUT_DURATION,
-            easing = LinearEasing
+            durationMillis = Motion.TAB_FADE_OUT_DURATION_MS,
+            easing = Motion.Linear
         )
     )
 
@@ -57,9 +48,9 @@ object NavTransitions {
         } else {
             slideInHorizontally(
                 initialOffsetX = { width -> (width * 0.12f).toInt() },
-                animationSpec = tween(DURATION, easing = EmphasizedEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.EmphasizedEasing)
             ) + fadeIn(
-                animationSpec = tween(DURATION, easing = FastOutSlowInEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.FastOutSlowIn)
             )
         }
     }
@@ -73,9 +64,9 @@ object NavTransitions {
         } else {
             slideOutHorizontally(
                 targetOffsetX = { width -> (-width * 0.12f).toInt() },
-                animationSpec = tween(DURATION, easing = EmphasizedEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.EmphasizedEasing)
             ) + fadeOut(
-                animationSpec = tween(DURATION, easing = FastOutSlowInEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.FastOutSlowIn)
             )
         }
     }
@@ -89,9 +80,9 @@ object NavTransitions {
         } else {
             slideInHorizontally(
                 initialOffsetX = { width -> (-width * 0.12f).toInt() },
-                animationSpec = tween(DURATION, easing = EmphasizedEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.EmphasizedEasing)
             ) + fadeIn(
-                animationSpec = tween(DURATION, easing = FastOutSlowInEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.FastOutSlowIn)
             )
         }
     }
@@ -105,9 +96,9 @@ object NavTransitions {
         } else {
             slideOutHorizontally(
                 targetOffsetX = { width -> (width * 0.12f).toInt() },
-                animationSpec = tween(DURATION, easing = EmphasizedEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.EmphasizedEasing)
             ) + fadeOut(
-                animationSpec = tween(DURATION, easing = FastOutSlowInEasing)
+                animationSpec = tween(Motion.FADE_DURATION_MS, easing = Motion.FastOutSlowIn)
             )
         }
     }

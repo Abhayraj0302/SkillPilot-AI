@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,14 +25,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.android.core.navigation.BottomNavItem
 import com.example.android.core.navigation.bottomNavItems
 import com.example.android.core.ui.theme.SkillPilotTheme
@@ -77,7 +79,7 @@ fun SkillPilotBottomNavigation(
                 )
 
                 val animatedBorderColor by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.outline,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                     label = "NavBorderColor"
                 )
 
@@ -87,7 +89,7 @@ fun SkillPilotBottomNavigation(
                 )
 
                 val animatedLabelColor by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     label = "NavLabelColor"
                 )
 
@@ -95,16 +97,19 @@ fun SkillPilotBottomNavigation(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
                         .selectable(
                             selected = isSelected,
                             onClick = { onItemSelected(item) },
-                            role = Role.Tab
+                            role = Role.Tab,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
                         )
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = animatedPillColor,
-                        border = BorderStroke(1.dp, animatedBorderColor),
+                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, animatedBorderColor),
                         modifier = Modifier.size(animatedPillWidth, 32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -112,7 +117,7 @@ fun SkillPilotBottomNavigation(
                                 imageVector = item.icon,
                                 contentDescription = null,
                                 tint = animatedIconColor,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(if (isSelected) 22.dp else 20.dp)
                             )
                         }
                     }
@@ -122,10 +127,8 @@ fun SkillPilotBottomNavigation(
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = animatedLabelColor,
-                        fontSize = 10.5.sp,
-                        lineHeight = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false

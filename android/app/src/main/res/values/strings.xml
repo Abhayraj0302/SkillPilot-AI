@@ -16,6 +16,7 @@
     <!-- Dashboard -->
     <string name="dashboard_title">Your\nDashboard</string>
     <string name="good_morning">Good morning, %1$s</string>
+    <string name="greeting_format">%1$s, %2$s</string>
     <string name="readiness_metric">Readiness</string>
     <string name="gaps_metric">Gaps</string>
     <string name="top_gaps_header">Your top 3 gaps</string>
@@ -108,4 +109,88 @@
     <string name="match_status_missing">Missing</string>
     <string name="missing_evidence_note">Missing evidence is not the same as missing skill.</string>
     <string name="no_skill_gaps_available">No skill gaps found.</string>
+
+    <!-- Opportunities -->
+    <string name="opportunities_screen_title">Opportunities</string>
+    <string name="opportunities_headline">Recommended\nopportunities</string>
+    <string name="opportunities_subtitle">Roles matching your verified skills &amp; career target</string>
+    <string name="search_opportunities_placeholder">Search roles, skills, or companies&#8230;</string>
+    <string name="total_opportunities_label">Matches</string>
+    <string name="high_match_count_label">High Match</string>
+    <string name="my_applications_button">My Applications</string>
+    <string name="no_opportunities_found">No opportunities found.</string>
+    <string name="filter_all">All</string>
+    <string name="filter_full_time">Full-time</string>
+    <string name="filter_internship">Internship</string>
+    <string name="filter_remote">Remote</string>
+    <string name="filter_high_match">High Match</string>
+    <string name="apply_now">Apply Now</string>
+    <string name="apply_success">Application submitted successfully!</string>
+    <string name="apply_failed_default">Failed to submit application</string>
+    <string name="match_score_format">%1$d%% Match</string>
+    <string name="opportunity_detail_title">Opportunity Details</string>
+    <string name="job_description_header">Job Description</string>
+    <string name="required_skills_header">Required Skills &amp; Proof</string>
+    <string name="role_overview_header">Role Overview</string>
+    <string name="experience_level_label">Experience level</string>
+    <string name="department_label">Department</string>
+    <string name="work_mode_label">Work mode</string>
+    <string name="posted_date_label">Posted</string>
+    <string name="save_for_later">Save for Later</string>
+    <string name="applied_button">Applied</string>
+    <string name="opportunity_not_found">Opportunity details not available.</string>
+
+    <!-- Profile -->
+    <string name="profile_screen_title">My Profile</string>
+    <string name="profile_headline">Your Profile,\nall in one place</string>
+    <string name="academic_details_header">Academic Details</string>
+    <string name="academic_details_title">Academic Details</string>
+    <string name="academic_details_headline">Your Academic\nRecord</string>
+    <string name="academic_details_subtitle">Update your institution, degree, branch, and semester details</string>
+    <string name="cgpa_label">CGPA / Score</string>
+    <string name="graduation_semester_label">Graduation Semester</string>
+    <string name="semester_label">Semester</string>
+    <string name="degree_label">Degree / Program</string>
+    <string name="graduation_year_label">Expected Graduation Year</string>
+    <string name="save_academic_details">Save Academic Details</string>
+    <string name="resume_documents_header">Resume &amp; Documents</string>
+    <string name="account_settings_header">Account &amp; Settings</string>
+    <string name="edit_profile_label">Edit Profile</string>
+    <string name="edit_profile_title">Edit Profile</string>
+    <string name="edit_profile_headline">Update your personal details</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="email_label">Email Address</string>
+    <string name="academic_details_item_label">Academic Details</string>
+    <string name="privacy_security_label">Privacy &amp; Security</string>
+    <string name="settings_label">Settings &amp; Preferences</string>
+    <string name="target_role_prefix">Target: %1$s</string>
+    <string name="profile_not_found">Profile information unavailable.</string>
+
+    <!-- Resume Options & Upload Sources -->
+    <string name="no_resume_uploaded_title">Upload your resume</string>
+    <string name="no_resume_uploaded_subtitle">No resume uploaded yet. Tap to upload your resume (PDF or DOCX)</string>
+    <string name="resume_options_title">Resume Options</string>
+    <string name="view_uploaded_resume">View Resume</string>
+    <string name="view_uploaded_resume_desc">Open and view your uploaded PDF resume</string>
+    <string name="upload_new_resume">Upload New Resume</string>
+    <string name="upload_new_resume_desc">Replace your current resume with a new file</string>
+    <string name="choose_upload_source">Upload Resume From</string>
+    <string name="choose_upload_source_desc">Select where you want to choose your resume file from</string>
+    <string name="upload_from_google_drive">Google Drive</string>
+    <string name="upload_from_google_drive_desc">Browse and upload files from Google Drive</string>
+    <string name="upload_from_downloads">Downloads / Local Storage</string>
+    <string name="upload_from_downloads_desc">Browse files stored on your device</string>
+
+    <!-- Notifications -->
+    <string name="notification_screen_title">Notifications</string>
+    <string name="notifications_headline">Stay updated,\nstay ahead</string>
+    <string name="notifications_subtitle">Track updates on your verified skills, job matches, and roadmap progress</string>
+    <string name="mark_all_as_read">Mark all as read</string>
+    <string name="clear_all_notifications">Clear all</string>
+    <string name="notifications_unread_count_label">Unread</string>
+    <string name="notifications_total_count_label">Total</string>
+    <string name="no_notifications_title">All caught up!</string>
+    <string name="no_notifications_message">You have no notifications matching this category.</string>
+    <string name="notification_action_view">View details</string>
+    <string name="notification_dismiss">Dismiss</string>
 </resources>

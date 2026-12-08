@@ -1,18 +1,24 @@
 package com.example.android.core.datastore
 
+import android.annotation.TargetApi
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeyTemplates
+import com.google.crypto.tink.aead.AeadConfig
+import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
-
-// TODO: Encrypt tokens using Android Keystore / EncryptedSharedPreferences
 
 private val Context.tokenDataStore: DataStore<Preferences> by preferencesDataStore(name = "auth_tokens")
 
@@ -23,6 +29,7 @@ interface TokenManager {
     val userId: Flow<String?>
     val userEmail: Flow<String?>
     val userFullName: Flow<String?>
+    suspend fun hydrate() {}
     suspend fun saveTokens(accessToken: String, refreshToken: String)
     suspend fun saveUser(id: String, email: String, fullName: String)
     suspend fun clearTokens()
@@ -30,7 +37,9 @@ interface TokenManager {
 
 @Singleton
 class TokenManagerImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val customDataStore: DataStore<Preferences>? = null,
+    private val customAead: Aead? = null
 ) : TokenManager {
     companion object {
         private val ACCESS_TOKEN_KEY = stringPreferencesKey("access_token")
@@ -40,42 +49,133 @@ class TokenManagerImpl @Inject constructor(
         private val USER_FULL_NAME_KEY = stringPreferencesKey("user_full_name")
     }
 
+    private val dataStore: DataStore<Preferences>
+        get() = customDataStore ?: context.tokenDataStore
+
+    @Suppress("DEPRECATION")
+    private val aead: Aead? by lazy {
+        customAead ?: try {
+            AeadConfig.register()
+            AndroidKeysetManager.Builder()
+                .withSharedPref(context, "token_keyset", "token_keyset_prefs")
+                .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
+                .withMasterKeyUri("android-keystore://token_master_key")
+                .build()
+                .keysetHandle
+                .getPrimitive(Aead::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     @Volatile
     override var cachedAccessToken: String? = null
         private set
 
-    override val accessToken: Flow<String?> = context.tokenDataStore.data.map { preferences ->
-        val token = preferences[ACCESS_TOKEN_KEY]
-        cachedAccessToken = token
-        token
+    @TargetApi(Build.VERSION_CODES.O)
+    private fun safeEncodeBase64(bytes: ByteArray): String {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Build.VERSION.SDK_INT == 0) {
+            Base64.getEncoder().encodeToString(bytes)
+        } else {
+            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        }
     }
 
-    override val refreshToken: Flow<String?> = context.tokenDataStore.data.map { preferences ->
-        preferences[REFRESH_TOKEN_KEY]
+    @TargetApi(Build.VERSION_CODES.O)
+    private fun safeDecodeBase64(str: String): ByteArray {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Build.VERSION.SDK_INT == 0) {
+            Base64.getDecoder().decode(str)
+        } else {
+            android.util.Base64.decode(str, android.util.Base64.NO_WRAP)
+        }
     }
 
-    override val userId: Flow<String?> = context.tokenDataStore.data.map { preferences ->
+    private fun encrypt(plainText: String): String {
+        val aeadInstance = aead ?: return plainText
+        return try {
+            val encryptedBytes = aeadInstance.encrypt(plainText.toByteArray(Charsets.UTF_8), null)
+            safeEncodeBase64(encryptedBytes)
+        } catch (_: Exception) {
+            plainText
+        }
+    }
+
+    private fun decrypt(cipherTextBase64: String): String? {
+        val aeadInstance = aead ?: return cipherTextBase64
+        return try {
+            val decodedBytes = safeDecodeBase64(cipherTextBase64)
+            val decryptedBytes = aeadInstance.decrypt(decodedBytes, null)
+            String(decryptedBytes, Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun hydrate() {
+        val preferences = dataStore.data.first()
+        val rawAccessToken = preferences[ACCESS_TOKEN_KEY]
+        if (rawAccessToken != null) {
+            val decrypted = decrypt(rawAccessToken)
+            if (decrypted != null) {
+                cachedAccessToken = decrypted
+            } else {
+                clearTokens()
+            }
+        } else {
+            cachedAccessToken = null
+        }
+    }
+
+    override val accessToken: Flow<String?> = dataStore.data.map { preferences ->
+        val rawToken = preferences[ACCESS_TOKEN_KEY]
+        if (rawToken != null) {
+            val decrypted = decrypt(rawToken)
+            if (decrypted != null) {
+                cachedAccessToken = decrypted
+                decrypted
+            } else {
+                cachedAccessToken = null
+                null
+            }
+        } else {
+            cachedAccessToken = null
+            null
+        }
+    }
+
+    override val refreshToken: Flow<String?> = dataStore.data.map { preferences ->
+        val rawToken = preferences[REFRESH_TOKEN_KEY]
+        if (rawToken != null) {
+            decrypt(rawToken)
+        } else {
+            null
+        }
+    }
+
+    override val userId: Flow<String?> = dataStore.data.map { preferences ->
         preferences[USER_ID_KEY]
     }
 
-    override val userEmail: Flow<String?> = context.tokenDataStore.data.map { preferences ->
+    override val userEmail: Flow<String?> = dataStore.data.map { preferences ->
         preferences[USER_EMAIL_KEY]
     }
 
-    override val userFullName: Flow<String?> = context.tokenDataStore.data.map { preferences ->
+    override val userFullName: Flow<String?> = dataStore.data.map { preferences ->
         preferences[USER_FULL_NAME_KEY]
     }
 
     override suspend fun saveTokens(accessToken: String, refreshToken: String) {
         cachedAccessToken = accessToken
-        context.tokenDataStore.edit { preferences ->
-            preferences[ACCESS_TOKEN_KEY] = accessToken
-            preferences[REFRESH_TOKEN_KEY] = refreshToken
+        val encryptedAccess = encrypt(accessToken)
+        val encryptedRefresh = encrypt(refreshToken)
+        dataStore.edit { preferences ->
+            preferences[ACCESS_TOKEN_KEY] = encryptedAccess
+            preferences[REFRESH_TOKEN_KEY] = encryptedRefresh
         }
     }
 
     override suspend fun saveUser(id: String, email: String, fullName: String) {
-        context.tokenDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[USER_ID_KEY] = id
             preferences[USER_EMAIL_KEY] = email
             preferences[USER_FULL_NAME_KEY] = fullName
@@ -84,7 +184,7 @@ class TokenManagerImpl @Inject constructor(
 
     override suspend fun clearTokens() {
         cachedAccessToken = null
-        context.tokenDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences.remove(ACCESS_TOKEN_KEY)
             preferences.remove(REFRESH_TOKEN_KEY)
             preferences.remove(USER_ID_KEY)

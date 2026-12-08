@@ -1,14 +1,103 @@
 package com.example.android.feature.dashboard.presentation.dashboard
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.android.core.datastore.TokenManager
+import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Calendar
 import javax.inject.Inject
 
 @HiltViewModel
-class DashboardViewModel @Inject constructor() : ViewModel() {
+class DashboardViewModel @Inject constructor(
+    private val getProfileUseCase: GetProfileUseCase,
+    private val tokenManager: TokenManager,
+) : ViewModel() {
+
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
+
+    init {
+        loadUserProfile()
+    }
+
+    fun loadUserProfile() {
+        viewModelScope.launch {
+            val greeting = calculateGreetingPrefix()
+            _uiState.update { it.copy(greetingPrefix = greeting) }
+
+            tokenManager.userFullName.collect { storedName ->
+                if (!storedName.isNullOrBlank()) {
+                    val firstName = extractFirstName(storedName)
+                    _uiState.update { currentState ->
+                        currentState.copy(
+                            userName = firstName,
+                            greetingPrefix = calculateGreetingPrefix(),
+                        )
+                    }
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val profile = getProfileUseCase()
+                val firstName = if (profile.fullName.isNotBlank()) {
+                    extractFirstName(profile.fullName)
+                } else {
+                    _uiState.value.userName
+                }
+
+                val metadataParts = listOfNotNull(
+                    profile.yearOfStudy.takeIf { it.isNotBlank() },
+                )
+                val userDetailsStr = if (metadataParts.isNotEmpty()) {
+                    metadataParts.joinToString(" • ")
+                } else {
+                    profile.college.ifBlank { _uiState.value.userDetails }
+                }
+
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        errorMessage = null,
+                        userName = firstName,
+                        userDetails = userDetailsStr,
+                        targetRole = profile.targetRole.ifBlank { currentState.targetRole },
+                        greetingPrefix = calculateGreetingPrefix(),
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    throw e
+                }
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        errorMessage = "Failed to load profile: ${e.localizedMessage}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun extractFirstName(fullName: String): String {
+        return fullName.trim().split("\\s+".toRegex()).firstOrNull()?.ifBlank { null } ?: fullName
+    }
+
+    private fun calculateGreetingPrefix(): String {
+        return when (Calendar.getInstance()[Calendar.HOUR_OF_DAY]) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..21 -> "Good evening"
+            else -> "Welcome back"
+        }
+    }
 }
