@@ -82,7 +82,7 @@ class DashboardViewModelTest {
         val state = viewModel.uiState.value
         assertNotNull(state.greetingPrefix)
         assertEquals("Rohan", state.userName)
-        assertEquals("3rd year", state.userDetails)
+        assertEquals("Semester 6", state.userDetails)
         assertEquals("Backend Engineer", state.targetRole)
     }
 

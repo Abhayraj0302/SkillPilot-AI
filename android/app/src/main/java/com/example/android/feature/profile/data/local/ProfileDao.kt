@@ -11,6 +11,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE id = :id")
     fun getProfile(id: String): Flow<ProfileEntity?>
 
+    @Query("SELECT * FROM profiles WHERE id = :id")
+    suspend fun getProfileEntity(id: String): ProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfile(profile: ProfileEntity)
 }

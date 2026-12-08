@@ -2,6 +2,7 @@ package com.example.android.feature.profile.data.repository
 
 import com.example.android.core.datastore.TokenManager
 import com.example.android.feature.profile.data.local.ProfileDao
+import com.example.android.feature.profile.data.mapper.ProfileMapper
 import com.example.android.feature.profile.data.remote.ProfileApi
 import com.example.android.feature.profile.domain.model.AcademicRecord
 import com.example.android.feature.profile.domain.model.StudentProfile
@@ -14,21 +15,24 @@ import javax.inject.Inject
 class ProfileRepositoryImpl @Inject constructor(
     private val api: ProfileApi,
     private val dao: ProfileDao,
-    private val tokenManager: TokenManager
+    private val tokenManager: TokenManager,
+    private val mapper: ProfileMapper
 ) : ProfileRepository {
 
-    private var cachedProfile: StudentProfile? = null
-
     override suspend fun getProfile(): StudentProfile = withContext(Dispatchers.IO) {
-        cachedProfile?.let { return@withContext it }
+        val storedId = tokenManager.userId.firstOrNull()?.takeIf { it.isNotBlank() } ?: "1"
+        val existingEntity = dao.getProfileEntity(storedId) ?: dao.getProfileEntity("1")
+
+        if (existingEntity != null) {
+            return@withContext mapper.toDomain(existingEntity)
+        }
 
         val storedName = tokenManager.userFullName.firstOrNull()?.takeIf { it.isNotBlank() }
         val storedEmail = tokenManager.userEmail.firstOrNull()?.takeIf { it.isNotBlank() }
-        val storedId = tokenManager.userId.firstOrNull()?.takeIf { it.isNotBlank() }
 
         val name = storedName ?: "Aarav Sharma"
         val email = storedEmail ?: "aarav.sharma@college.edu"
-        val id = storedId ?: "user_101"
+        val id = storedId
         val formattedResume = "${name.replace(" ", "_")}_Resume.pdf"
 
         val profile = StudentProfile(
@@ -44,12 +48,12 @@ class ProfileRepositoryImpl @Inject constructor(
             resumeUploadedDate = "Uploaded Dec 4, 2026",
             isResumeVerified = true
         )
-        cachedProfile = profile
+        dao.insertProfile(mapper.toEntity(profile))
         profile
     }
 
     override suspend fun updateProfile(profile: StudentProfile) = withContext(Dispatchers.IO) {
-        cachedProfile = profile
+        dao.insertProfile(mapper.toEntity(profile))
         tokenManager.saveUser(profile.id, profile.email, profile.fullName)
     }
 

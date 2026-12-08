@@ -3,6 +3,9 @@ package com.example.android.feature.onboarding.presentation.profilesetup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.datastore.UserPrefs
+import com.example.android.feature.profile.domain.model.StudentProfile
+import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
+import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,11 +16,32 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ProfileSetupViewModel @Inject constructor(
-    private val userPrefs: UserPrefs
+    private val userPrefs: UserPrefs,
+    private val getProfileUseCase: GetProfileUseCase,
+    private val updateProfileUseCase: UpdateProfileUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileSetupUiState())
     val uiState: StateFlow<ProfileSetupUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                val profile = getProfileUseCase()
+                if (profile.fullName.isNotBlank()) {
+                    _uiState.update { state ->
+                        state.copy(
+                            fullName = profile.fullName,
+                            college = profile.college.ifBlank { state.college },
+                            branch = profile.branch.ifBlank { state.branch },
+                            yearOfStudy = profile.yearOfStudy.ifBlank { state.yearOfStudy },
+                            targetRole = profile.targetRole.ifBlank { state.targetRole }
+                        )
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
 
     fun onFullNameChanged(fullName: String) {
         _uiState.update { currentState ->
@@ -59,7 +83,24 @@ class ProfileSetupViewModel @Inject constructor(
         if (_uiState.value.isLoading) return
         viewModelScope.launch {
             _uiState.update { currentState -> currentState.copy(isLoading = true) }
-            // TODO: Persist profile data through OnboardingRepository once the backend API exists
+            try {
+                val currentState = _uiState.value
+                val finalRole = if (currentState.targetRole == "Other") {
+                    currentState.customTargetRole.ifBlank { "Other" }
+                } else {
+                    currentState.targetRole
+                }
+                val existing = try { getProfileUseCase() } catch (_: Exception) { StudentProfile() }
+                val updated = existing.copy(
+                    fullName = currentState.fullName.ifBlank { existing.fullName },
+                    college = currentState.college,
+                    branch = currentState.branch,
+                    yearOfStudy = currentState.yearOfStudy,
+                    targetRole = finalRole
+                )
+                updateProfileUseCase(updated)
+            } catch (_: Exception) {}
+
             userPrefs.setOnboardingDone(true)
             _uiState.update { currentState -> currentState.copy(isLoading = false) }
             onSuccess()

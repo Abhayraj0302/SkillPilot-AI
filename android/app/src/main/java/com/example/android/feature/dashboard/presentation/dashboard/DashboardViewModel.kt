@@ -55,11 +55,9 @@ class DashboardViewModel @Inject constructor(
                     _uiState.value.userName
                 }
 
-                val metadataParts = listOfNotNull(
-                    profile.yearOfStudy.takeIf { it.isNotBlank() },
-                )
-                val userDetailsStr = if (metadataParts.isNotEmpty()) {
-                    metadataParts.joinToString(" • ")
+                val semesterStr = formatSemester(profile.yearOfStudy)
+                val userDetailsStr = if (semesterStr.isNotBlank()) {
+                    semesterStr
                 } else {
                     profile.college.ifBlank { _uiState.value.userDetails }
                 }
@@ -90,6 +88,23 @@ class DashboardViewModel @Inject constructor(
 
     private fun extractFirstName(fullName: String): String {
         return fullName.trim().split("\\s+".toRegex()).firstOrNull()?.ifBlank { null } ?: fullName
+    }
+
+    private fun formatSemester(yearOrSemester: String): String {
+        if (yearOrSemester.contains("Semester", ignoreCase = true)) {
+            val match = Regex("Semester\\s*\\d+", RegexOption.IGNORE_CASE).find(yearOrSemester)
+            if (match != null) {
+                return match.value.replaceFirstChar { it.uppercase() }
+            }
+        }
+        val lower = yearOrSemester.lowercase()
+        return when {
+            lower.contains("1st") || lower.contains("first") -> "Semester 2"
+            lower.contains("2nd") || lower.contains("second") -> "Semester 4"
+            lower.contains("3rd") || lower.contains("third") -> "Semester 6"
+            lower.contains("4th") || lower.contains("fourth") -> "Semester 8"
+            else -> yearOrSemester.ifBlank { "" }
+        }
     }
 
     private fun calculateGreetingPrefix(): String {
