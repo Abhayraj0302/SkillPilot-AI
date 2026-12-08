@@ -73,6 +73,7 @@ def create_app() -> FastAPI:
     async def health() -> ApiResponse[dict[str, str]]:
         return ApiResponse(data={"status": "ok"})
 
+
     return application
 
 app = create_app()
