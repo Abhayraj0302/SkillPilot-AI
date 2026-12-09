@@ -167,6 +167,7 @@
     <string name="skills_label">Skills</string>
     <string name="skills_placeholder">Python, Kotlin, PyTorch</string>
     <string name="skills_comma_separated_note">Different skills must be comma-separated</string>
+    <string name="skills_label_with_note">Skills (comma-separated)</string>
     <string name="save_changes">Save Changes</string>
     <string name="email_label">Email Address</string>
     <string name="academic_details_item_label">Academic Details</string>

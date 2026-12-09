@@ -248,17 +248,10 @@ fun EditProfileScreenContent(
                         SPTextField(
                             value = uiState.skillsText,
                             onValueChange = onSkillsChanged,
-                            label = stringResource(R.string.skills_label),
+                            label = stringResource(R.string.skills_label_with_note),
                             placeholder = stringResource(R.string.skills_placeholder),
                             singleLine = false,
                             modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.skills_comma_separated_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
