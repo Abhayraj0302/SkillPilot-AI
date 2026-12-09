@@ -43,11 +43,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -94,10 +95,6 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showLogoutDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        viewModel.loadProfile()
-    }
 
     ProfileScreenContent(
         uiState = uiState,
@@ -209,8 +206,12 @@ fun ProfileScreenContent(
             AnimatedContent(
                 targetState = uiState,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
-                    fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
+                    if (initialState.isLoading || targetState.isLoading) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
+                            fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
+                    }
                 },
                 contentKey = { state ->
                     when {

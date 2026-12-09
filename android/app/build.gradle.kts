@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 val localProperties = Properties().apply {
@@ -43,7 +44,7 @@ android {
         }
         release {
             optimization {
-                enable = false
+                enable = true
             }
             val releaseUrlProp = project.findProperty("RELEASE_API_BASE_URL")?.toString()
                 ?: localProperties.getProperty("release.api.base.url")
@@ -104,6 +105,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.tink.android)
     implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

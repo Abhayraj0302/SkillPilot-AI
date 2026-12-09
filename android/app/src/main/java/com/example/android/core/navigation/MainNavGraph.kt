@@ -1,5 +1,10 @@
 package com.example.android.core.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -35,7 +40,7 @@ import com.example.android.feature.skills.presentation.skilldetail.SkillDetailSc
 import com.example.android.feature.skills.presentation.skills.SkillsScreen
 
 fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
-    composable(Routes.Dashboard.route) {
+    topLevelComposable(Routes.Dashboard.route) {
         DashboardScreen(
             onNavigateToRoute = { route -> navController.navigateTo(route) },
             onLoggedOut = {
@@ -45,7 +50,7 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
             }
         )
     }
-    composable(Routes.Profile.route) {
+    topLevelComposable(Routes.Profile.route) {
         ProfileScreen(
             onNavigateToRoute = { route -> navController.navigateTo(route) },
             onLoggedOut = {
@@ -65,7 +70,7 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
             onNavigateBack = { navController.popBackStack() }
         )
     }
-    composable(Routes.Skills.route) {
+    topLevelComposable(Routes.Skills.route) {
         SkillsScreen(
             onNavigateBack = { navController.popBackStack() },
             onNavigateToRoute = { route -> navController.navigateTo(route) }
@@ -120,7 +125,7 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     ) {
         GapDetailScreen()
     }
-    composable(Routes.Roadmap.route) {
+    topLevelComposable(Routes.Roadmap.route) {
         RoadmapScreen(
             onNavigateBack = { navController.popBackStack() },
             onNavigateToRoute = { route -> navController.navigateTo(route) }
@@ -141,7 +146,7 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     ) {
         ResourceDetailScreen()
     }
-    composable(Routes.OpportunityList.route) {
+    topLevelComposable(Routes.OpportunityList.route) {
         OpportunityListScreen(
             onNavigateBack = { navController.popBackStack() },
             onNavigateToRoute = { route -> navController.navigateTo(route) }
@@ -182,5 +187,20 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
     }
     composable(Routes.Privacy.route) {
         PrivacyScreen()
+    }
+}
+
+private fun NavGraphBuilder.topLevelComposable(
+    route: String,
+    content: @Composable () -> Unit
+) {
+    composable(route) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = bottomNavigationReservedHeight)
+        ) {
+            content()
+        }
     }
 }

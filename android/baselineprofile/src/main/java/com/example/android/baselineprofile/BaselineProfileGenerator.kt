@@ -16,7 +16,7 @@ class BaselineProfileGenerator {
     val rule = BaselineProfileRule()
 
     @Test
-    fn generate() = rule.collect(
+    fun generate() = rule.collect(
         packageName = "com.example.android",
         maxIterations = 3
     ) {

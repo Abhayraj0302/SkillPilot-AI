@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,11 +50,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
 import com.example.android.core.navigation.Routes
+import com.example.android.core.ui.components.AnimatedNumberText
 import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.SPProgressBar
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.components.badgeToneFor
-import com.example.android.core.ui.components.rememberCountUp
 import com.example.android.core.ui.theme.RobotoMono
 import com.example.android.core.ui.theme.SkillPilotBellBackground
 import com.example.android.core.ui.theme.SkillPilotBellIconTint
@@ -81,10 +80,6 @@ fun DashboardScreen(
     onLoggedOut: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(Unit) {
-        viewModel.loadUserProfile()
-    }
 
     val topGaps = remember(uiState.topGaps) {
         uiState.topGaps.map { DashboardGapInfo(it.name, it.status, it.isAssessed) }
@@ -140,10 +135,6 @@ fun DashboardScreenContent(
     onNavigateToRoute: (String) -> Unit = {},
     onLogoutClick: () -> Unit = {}
 ) {
-    val animatedReadinessScore by rememberCountUp(target = readinessScore)
-    val animatedGapCount by rememberCountUp(target = gapCount)
-    val animatedMatchScore by rememberCountUp(target = recommendedOpportunityMatch)
-
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background,
@@ -266,11 +257,11 @@ fun DashboardScreenContent(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = animatedReadinessScore.toString(),
+                            AnimatedNumberText(
+                                target = readinessScore,
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontFamily = RobotoMono,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontFamily = RobotoMono
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -290,11 +281,12 @@ fun DashboardScreenContent(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = String.format(Locale.ROOT, "%02d", animatedGapCount),
+                            AnimatedNumberText(
+                                target = gapCount,
                                 style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 fontFamily = RobotoMono,
-                                color = MaterialTheme.colorScheme.onBackground
+                                format = { String.format(Locale.ROOT, "%02d", it) }
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
@@ -511,11 +503,12 @@ fun DashboardScreenContent(
                             )
                         }
 
-                        Text(
-                            text = "$animatedMatchScore%",
+                        AnimatedNumberText(
+                            target = recommendedOpportunityMatch,
                             style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
                             fontFamily = RobotoMono,
-                            color = MaterialTheme.colorScheme.onBackground
+                            format = { "$it%" }
                         )
                     }
                 }

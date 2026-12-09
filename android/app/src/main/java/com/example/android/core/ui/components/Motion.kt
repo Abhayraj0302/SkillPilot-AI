@@ -13,13 +13,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,20 +28,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.delay
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 
 object Motion {
     const val FADE_DURATION_MS = 220
-    const val TAB_FADE_OUT_DURATION_MS = 90
-    const val TAB_FADE_IN_DURATION_MS = 180
-    const val TAB_FADE_IN_DELAY_MS = 90
-    const val COUNT_UP_DURATION_MS = 800
+    const val TAB_TRANSITION_DURATION_MS = 150
+    const val COUNT_UP_DURATION_MS = 500
     const val SHIMMER_DURATION_MS = 1200
 
     val EmphasizedEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
@@ -73,7 +72,8 @@ fun rememberIsReducedMotion(): Boolean {
     }
 }
 
-val LocalShimmerProgress = staticCompositionLocalOf { 0f }
+private val NoShimmerProgress: () -> Float = { 0f }
+val LocalShimmerProgress = staticCompositionLocalOf { NoShimmerProgress }
 
 @Composable
 fun ProvideShimmerProgress(
@@ -81,12 +81,12 @@ fun ProvideShimmerProgress(
 ) {
     val isReducedMotion = rememberIsReducedMotion()
     if (isReducedMotion) {
-        CompositionLocalProvider(LocalShimmerProgress provides 0f) {
+        CompositionLocalProvider(LocalShimmerProgress provides NoShimmerProgress) {
             content()
         }
     } else {
         val transition = rememberInfiniteTransition(label = "SharedShimmerTransition")
-        val progress by transition.animateFloat(
+        val progressState = transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -95,6 +95,7 @@ fun ProvideShimmerProgress(
             ),
             label = "SharedShimmerProgress"
         )
+        val progress = remember(progressState) { { progressState.value } }
         CompositionLocalProvider(LocalShimmerProgress provides progress) {
             content()
         }
@@ -113,7 +114,6 @@ fun rememberCountUp(target: Int): State<Int> {
 
     LaunchedEffect(target) {
         if (!hasAnimated) {
-            delay(150) // Stagger count-up animation so it starts after content is shown and doesn't contend with first frame layout, shimmer, cross-fade, and bottom-bar slide
             animatable.animateTo(
                 targetValue = target.toFloat(),
                 animationSpec = tween(durationMillis = Motion.COUNT_UP_DURATION_MS, easing = Motion.Linear)
@@ -127,6 +127,25 @@ fun rememberCountUp(target: Int): State<Int> {
     return remember(target) {
         derivedStateOf { animatable.value.toInt() }
     }
+}
+
+@Composable
+fun AnimatedNumberText(
+    target: Int,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontFamily: FontFamily? = null,
+    format: (Int) -> String = { it.toString() }
+) {
+    val value by rememberCountUp(target)
+    Text(
+        text = format(value),
+        modifier = modifier,
+        style = style,
+        fontFamily = fontFamily,
+        color = color
+    )
 }
 
 @Composable
@@ -146,25 +165,21 @@ fun SkeletonBlock(
         )
     } else {
         val progress = LocalShimmerProgress.current
-        var widthPx by remember { mutableFloatStateOf(0f) }
 
         Box(
             modifier = modifier
                 .clip(shape)
-                .onSizeChanged { widthPx = it.width.toFloat() }
-                .drawWithContent {
-                    val actualWidth = if (widthPx > 0f) widthPx else size.width
-                    val shimmerX = progress * (actualWidth * 2f) - actualWidth
-                    val brush = Brush.linearGradient(
-                        colors = listOf(
-                            baseColor,
-                            highlightColor,
-                            baseColor
-                        ),
-                        start = Offset(shimmerX, 0f),
-                        end = Offset(shimmerX + actualWidth * 0.5f, size.height)
-                    )
-                    drawRect(brush = brush)
+                .drawWithCache {
+                    onDrawBehind {
+                        val actualWidth = size.width
+                        val shimmerX = progress() * (actualWidth * 2f) - actualWidth
+                        val brush = Brush.linearGradient(
+                            colors = listOf(baseColor, highlightColor, baseColor),
+                            start = Offset(shimmerX, 0f),
+                            end = Offset(shimmerX + actualWidth * 0.5f, size.height)
+                        )
+                        drawRect(brush = brush)
+                    }
                 }
         )
     }

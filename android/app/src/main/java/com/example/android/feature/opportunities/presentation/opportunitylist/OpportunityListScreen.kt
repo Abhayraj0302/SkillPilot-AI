@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,10 +14,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -33,15 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,14 +47,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
 import com.example.android.core.navigation.Routes
+import com.example.android.core.ui.components.AnimatedNumberText
 import com.example.android.core.ui.components.EmptyState
 import com.example.android.core.ui.components.ErrorView
-import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.OpportunityCard
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
 import com.example.android.core.ui.components.SkeletonBlock
-import com.example.android.core.ui.components.rememberCountUp
 import com.example.android.core.ui.theme.RobotoMono
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.Spacing
@@ -101,8 +98,11 @@ fun OpportunityListScreenContent(
     onMyApplicationsClick: () -> Unit = {},
     onRetryClick: () -> Unit = {}
 ) {
-    val animatedMatchesCount by rememberCountUp(target = uiState.totalMatchesCount)
-    val animatedHighMatchCount by rememberCountUp(target = uiState.highMatchCount)
+    val filteredOpportunities = remember(
+        uiState.opportunities,
+        uiState.searchQuery,
+        uiState.selectedFilter
+    ) { uiState.filteredOpportunities }
 
     Scaffold(
         topBar = {
@@ -166,227 +166,210 @@ fun OpportunityListScreenContent(
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(innerPadding)
-                .padding(horizontal = Spacing.xl, vertical = Spacing.sm)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.sm)
         ) {
-            // Main Headline
-            Text(
-                text = stringResource(R.string.opportunities_headline),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
+            item {
+                Column {
+                    // Main Headline
+                    Text(
+                        text = stringResource(R.string.opportunities_headline),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
+                    )
 
-            Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-            // Subtitle
-            Text(
-                text = stringResource(R.string.opportunities_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+                    // Subtitle
+                    Text(
+                        text = stringResource(R.string.opportunities_subtitle),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
-            Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-            // Metric Counters (Matches & High Match)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Total Matches Pill
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
+                    // Metric Counters (Matches & High Match)
                     Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = animatedMatchesCount.toString(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontFamily = RobotoMono,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.total_opportunities_label),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-
-                // High Match Pill
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = animatedHighMatchCount.toString(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontFamily = RobotoMono,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.high_match_count_label),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Search Bar
-            SPTextField(
-                value = uiState.searchQuery,
-                onValueChange = onSearchQueryChange,
-                label = "",
-                placeholder = stringResource(R.string.search_opportunities_placeholder),
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Filter Chips Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                uiState.filterOptions.forEach { filter ->
-                    val isSelected = filter == uiState.selectedFilter
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onFilterSelect(filter) },
-                        label = { Text(text = filter) },
-                        shape = CircleShape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Content States
-            AnimatedContent(
-                targetState = uiState,
-                transitionSpec = {
-                    fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
-                    fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
-                },
-                contentKey = { state ->
-                    when {
-                        state.isLoading -> 0
-                        state.errorMessage != null -> 1
-                        state.filteredOpportunities.isEmpty() -> 2
-                        else -> 3
-                    }
-                },
-                label = "OpportunityListContentTransition"
-            ) { currentState ->
-                when {
-                    currentState.isLoading -> {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        // Total Matches Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
-                            repeat(3) {
-                                SkeletonBlock(
-                                    shape = MaterialTheme.shapes.large,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(160.dp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AnimatedNumberText(
+                                    target = uiState.totalMatchesCount,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontFamily = RobotoMono
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.total_opportunities_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+
+                        // High Match Pill
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AnimatedNumberText(
+                                    target = uiState.highMatchCount,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontFamily = RobotoMono
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.high_match_count_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
 
-                    currentState.errorMessage != null -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(250.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ErrorView(
-                                message = currentState.errorMessage,
-                                onRetry = onRetryClick
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    currentState.filteredOpportunities.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(250.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EmptyState(
-                                message = stringResource(R.string.no_opportunities_found)
+                    // Search Bar
+                    SPTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        label = "",
+                        placeholder = stringResource(R.string.search_opportunities_placeholder),
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
-                    }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-                    else -> {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            currentState.filteredOpportunities.forEach { opportunity ->
-                                OpportunityCard(
-                                    opportunity = opportunity,
-                                    onClick = { onOpportunityClick(opportunity) },
-                                    onBookmarkClick = { onBookmarkClick(opportunity.id) }
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Filter Chips Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.filterOptions.forEach { filter ->
+                            val isSelected = filter == uiState.selectedFilter
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onFilterSelect(filter) },
+                                label = { Text(text = filter) },
+                                shape = CircleShape,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            item { Spacer(modifier = Modifier.height(20.dp)) }
 
-            // View My Applications CTA Button
-            SPButton(
-                text = stringResource(R.string.my_applications_button),
-                onClick = onMyApplicationsClick,
-                isOutlined = true,
-                icon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 8.dp)
+            when {
+                uiState.isLoading -> item {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        repeat(3) {
+                            SkeletonBlock(
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                            )
+                        }
+                    }
+                }
+
+                uiState.errorMessage != null -> item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ErrorView(
+                            message = uiState.errorMessage,
+                            onRetry = onRetryClick
+                        )
+                    }
+                }
+
+                filteredOpportunities.isEmpty() -> item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EmptyState(
+                            message = stringResource(R.string.no_opportunities_found)
+                        )
+                    }
+                }
+
+                else -> items(
+                    items = filteredOpportunities,
+                    key = { opportunity -> opportunity.id }
+                ) { opportunity ->
+                    OpportunityCard(
+                        opportunity = opportunity,
+                        onClick = { onOpportunityClick(opportunity) },
+                        onBookmarkClick = { onBookmarkClick(opportunity.id) },
+                        modifier = Modifier.padding(bottom = 16.dp)
                     )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // View My Applications CTA Button
+                SPButton(
+                    text = stringResource(R.string.my_applications_button),
+                    onClick = onMyApplicationsClick,
+                    isOutlined = true,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }

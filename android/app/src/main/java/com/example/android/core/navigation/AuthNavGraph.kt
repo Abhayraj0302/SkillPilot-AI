@@ -10,23 +10,35 @@ import com.example.android.feature.auth.presentation.login.LoginScreen
 import com.example.android.feature.auth.presentation.register.RegisterScreen
 import com.example.android.feature.onboarding.presentation.profilesetup.ProfileSetupScreen
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 fun NavGraphBuilder.authNavGraph(
     navController: NavHostController,
     tokenManager: TokenManager,
-    userPrefs: UserPrefs
+    userPrefs: UserPrefs,
+    scope: CoroutineScope
 ) {
-    val navigateOnLoginSuccess = {
-        val userId = runBlocking { tokenManager.userId.first() }
+    suspend fun markOnboardingDone() {
+        val userId = tokenManager.userId.first()
         if (!userId.isNullOrEmpty()) {
-            runBlocking { userPrefs.setOnboardingDoneForUser(userId, true) }
+            userPrefs.setOnboardingDoneForUser(userId, true)
         } else {
-            runBlocking { userPrefs.setOnboardingDone(true) }
+            userPrefs.setOnboardingDone(true)
         }
+    }
+
+    val navigateToDashboard = {
         navController.navigate(Routes.Dashboard.route) {
             popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
             launchSingleTop = true
+        }
+    }
+
+    val navigateOnLoginSuccess: () -> Unit = {
+        scope.launch {
+            markOnboardingDone()
+            navigateToDashboard()
         }
     }
 
@@ -64,15 +76,9 @@ fun NavGraphBuilder.authNavGraph(
     composable(Routes.ProfileSetup.route) {
         ProfileSetupScreen(
             onContinueClick = {
-                val userId = runBlocking { tokenManager.userId.first() }
-                if (!userId.isNullOrEmpty()) {
-                    runBlocking { userPrefs.setOnboardingDoneForUser(userId, true) }
-                } else {
-                    runBlocking { userPrefs.setOnboardingDone(true) }
-                }
-                navController.navigate(Routes.Dashboard.route) {
-                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
-                    launchSingleTop = true
+                scope.launch {
+                    markOnboardingDone()
+                    navigateToDashboard()
                 }
             },
             onBackClick = {

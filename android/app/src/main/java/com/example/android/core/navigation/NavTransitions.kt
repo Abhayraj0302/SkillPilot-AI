@@ -6,7 +6,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.NavBackStackEntry
@@ -19,22 +18,14 @@ object NavTransitions {
 
     private val tabEnterTransition: EnterTransition = fadeIn(
         animationSpec = tween(
-            durationMillis = Motion.TAB_FADE_IN_DURATION_MS,
-            delayMillis = Motion.TAB_FADE_IN_DELAY_MS,
-            easing = Motion.FastOutSlowIn
-        )
-    ) + scaleIn(
-        initialScale = 0.96f,
-        animationSpec = tween(
-            durationMillis = Motion.TAB_FADE_IN_DURATION_MS,
-            delayMillis = Motion.TAB_FADE_IN_DELAY_MS,
+            durationMillis = Motion.TAB_TRANSITION_DURATION_MS,
             easing = Motion.FastOutSlowIn
         )
     )
 
     private val tabExitTransition: ExitTransition = fadeOut(
         animationSpec = tween(
-            durationMillis = Motion.TAB_FADE_OUT_DURATION_MS,
+            durationMillis = Motion.TAB_TRANSITION_DURATION_MS,
             easing = Motion.Linear
         )
     )

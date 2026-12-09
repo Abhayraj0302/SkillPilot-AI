@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -76,11 +78,33 @@ fun AppNavGraph(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
     val isTopLevel = currentRoute in topLevelRoutes
+    val authScope = rememberCoroutineScope()
 
     Scaffold(
-        bottomBar = {
+        containerColor = MaterialTheme.colorScheme.background,
+        modifier = modifier
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = currentStartDestination,
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding(),
+                enterTransition = NavTransitions.enterTransition,
+                exitTransition = NavTransitions.exitTransition,
+                popEnterTransition = NavTransitions.popEnterTransition,
+                popExitTransition = NavTransitions.popExitTransition
+            ) {
+                authNavGraph(navController, tokenManager, userPrefs, authScope)
+                onboardingNavGraph(navController)
+                mainNavGraph(navController)
+            }
+
             AnimatedVisibility(
                 visible = isTopLevel,
+                modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                 exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
             ) {
@@ -89,25 +113,6 @@ fun AppNavGraph(
                     onItemSelected = { item -> navController.navigateToTopLevel(item.route) }
                 )
             }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        modifier = modifier
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = currentStartDestination,
-            modifier = Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding(),
-            enterTransition = NavTransitions.enterTransition,
-            exitTransition = NavTransitions.exitTransition,
-            popEnterTransition = NavTransitions.popEnterTransition,
-            popExitTransition = NavTransitions.popExitTransition
-        ) {
-            authNavGraph(navController, tokenManager, userPrefs)
-            onboardingNavGraph(navController)
-            mainNavGraph(navController)
         }
     }
 }
