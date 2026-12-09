@@ -52,7 +52,12 @@ class ProfileViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { currentState ->
+                currentState.copy(
+                    isLoading = currentState.profile == null,
+                    errorMessage = null
+                )
+            }
             try {
                 val studentProfile = getProfileUseCase()
                 _uiState.update { currentState ->

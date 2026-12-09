@@ -29,7 +29,7 @@ data class EditProfileUiState(
         "Cybersecurity Analyst",
         "Other"
     ),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val isSuccess: Boolean = false,
     val errorMessage: String? = null,

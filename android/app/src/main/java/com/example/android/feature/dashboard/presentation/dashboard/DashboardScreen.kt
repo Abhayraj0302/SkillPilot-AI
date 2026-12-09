@@ -52,7 +52,9 @@ import com.example.android.R
 import com.example.android.core.navigation.Routes
 import com.example.android.core.ui.components.AnimatedNumberText
 import com.example.android.core.ui.components.ErrorView
+import com.example.android.core.ui.components.InlineErrorNotice
 import com.example.android.core.ui.components.SPProgressBar
+import com.example.android.core.ui.components.SkeletonBlock
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.components.badgeToneFor
 import com.example.android.core.ui.theme.RobotoMono
@@ -100,6 +102,8 @@ fun DashboardScreen(
         recommendedOpportunityRole = uiState.recommendedOpportunityRole,
         recommendedOpportunityCompany = uiState.recommendedOpportunityCompany,
         recommendedOpportunityMatch = uiState.recommendedOpportunityMatch,
+        isLoading = uiState.isLoading && !uiState.isProfileLoaded,
+        isProfileLoaded = uiState.isProfileLoaded,
         errorMessage = uiState.errorMessage,
         onRetry = viewModel::loadUserProfile,
         onNavigateToRoute = onNavigateToRoute,
@@ -130,6 +134,8 @@ fun DashboardScreenContent(
     recommendedOpportunityRole: String = "ML Intern",
     recommendedOpportunityCompany: String = "NovaTech • Pune",
     recommendedOpportunityMatch: Int = 78,
+    isLoading: Boolean = false,
+    isProfileLoaded: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     onNavigateToRoute: (String) -> Unit = {},
@@ -140,7 +146,7 @@ fun DashboardScreenContent(
         containerColor = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
-        if (errorMessage != null) {
+        if (errorMessage != null && !isProfileLoaded) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -167,46 +173,57 @@ fun DashboardScreenContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                role = Role.Button,
-                                onClickLabel = stringResource(R.string.profile)
-                            ) { onNavigateToRoute(Routes.Profile.route) }
-                    ) {
-                        // Avatar Circle navigating to Profile
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.skillPilotColors.avatar,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Person,
-                                    contentDescription = stringResource(R.string.profile),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                    if (isLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SkeletonBlock(shape = CircleShape, modifier = Modifier.size(44.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SkeletonBlock(modifier = Modifier.width(152.dp).height(18.dp))
+                                SkeletonBlock(modifier = Modifier.width(104.dp).height(14.dp))
                             }
                         }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = stringResource(R.string.profile)
+                                ) { onNavigateToRoute(Routes.Profile.route) }
+                        ) {
+                            // Avatar Circle navigating to Profile
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.skillPilotColors.avatar,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Person,
+                                        contentDescription = stringResource(R.string.profile),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
 
-                        Column {
-                            Text(
-                                text = stringResource(R.string.greeting_format, greetingPrefix, userName),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            if (userDetails.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                            Column {
                                 Text(
-                                    text = userDetails,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = stringResource(R.string.greeting_format, greetingPrefix, userName),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
+                                if (userDetails.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = userDetails,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -229,6 +246,14 @@ fun DashboardScreenContent(
                             )
                         }
                     }
+                }
+
+                if (errorMessage != null && isProfileLoaded) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    InlineErrorNotice(
+                        message = errorMessage,
+                        onRetry = onRetry
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))

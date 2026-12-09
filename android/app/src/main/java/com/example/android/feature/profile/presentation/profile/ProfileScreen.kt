@@ -71,13 +71,14 @@ import com.example.android.R
 import com.example.android.core.navigation.Routes
 import com.example.android.core.ui.components.EmptyState
 import com.example.android.core.ui.components.ErrorView
+import com.example.android.core.ui.components.InlineErrorNotice
 import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.ProfileHeaderCard
+import com.example.android.core.ui.components.ProfileSkeleton
 import com.example.android.core.ui.components.ProfileNavigationItem
 import com.example.android.core.ui.components.ResumeUploadCard
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPCard
-import com.example.android.core.ui.components.SkeletonBlock
 import com.example.android.core.ui.theme.RobotoMono
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.Spacing
@@ -215,8 +216,8 @@ fun ProfileScreenContent(
                 },
                 contentKey = { state ->
                     when {
-                        state.isLoading -> 0
-                        state.errorMessage != null -> 1
+                        state.profile == null && state.isLoading -> 0
+                        state.profile == null && state.errorMessage != null -> 1
                         state.profile == null -> 2
                         else -> 3
                     }
@@ -225,32 +226,11 @@ fun ProfileScreenContent(
             ) { currentState ->
                 val currentProfile = currentState.profile
                 when {
-                    currentState.isLoading -> {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            SkeletonBlock(
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(120.dp)
-                            )
-                            SkeletonBlock(
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(160.dp)
-                            )
-                            SkeletonBlock(
-                                shape = MaterialTheme.shapes.large,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(180.dp)
-                            )
-                        }
+                    currentProfile == null && currentState.isLoading -> {
+                        ProfileSkeleton()
                     }
 
-                    currentState.errorMessage != null -> {
+                    currentProfile == null && currentState.errorMessage != null -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -284,6 +264,11 @@ fun ProfileScreenContent(
                         Column(
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            currentState.errorMessage?.let { message ->
+                                InlineErrorNotice(message = message, onRetry = onRetryClick)
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+
                             // 1. Profile Header Hero Card
                             ProfileHeaderCard(
                                 profile = profile,
@@ -709,7 +694,10 @@ fun ProfileScreenLoadingPreview() {
 fun ProfileScreenErrorPreview() {
     SkillPilotTheme {
         ProfileScreenContent(
-            uiState = ProfileUiState(errorMessage = "Failed to load profile details")
+            uiState = ProfileUiState(
+                isLoading = false,
+                errorMessage = "Failed to load profile details"
+            )
         )
     }
 }
@@ -719,7 +707,7 @@ fun ProfileScreenErrorPreview() {
 fun ProfileScreenEmptyPreview() {
     SkillPilotTheme {
         ProfileScreenContent(
-            uiState = ProfileUiState(profile = null)
+            uiState = ProfileUiState(isLoading = false, profile = null)
         )
     }
 }

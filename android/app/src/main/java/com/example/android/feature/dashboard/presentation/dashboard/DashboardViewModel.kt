@@ -59,7 +59,7 @@ class DashboardViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     greetingPrefix = calculateGreetingPrefix(),
-                    isLoading = true,
+                    isLoading = !it.isProfileLoaded,
                     errorMessage = null
                 )
             }
@@ -97,6 +97,7 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { currentState ->
             currentState.copy(
                 isLoading = false,
+                isProfileLoaded = true,
                 errorMessage = null,
                 userName = firstName,
                 userDetails = userDetailsStr,

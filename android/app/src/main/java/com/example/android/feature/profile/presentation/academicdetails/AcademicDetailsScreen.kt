@@ -20,7 +20,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
 import com.example.android.core.ui.components.BadgeTone
+import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.StatusBadge
@@ -160,14 +160,7 @@ fun AcademicDetailsScreenContent(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
+                    FormSkeleton(fieldCount = 5)
                 } else {
                     if (uiState.errorMessage != null) {
                         Surface(
@@ -327,6 +320,7 @@ fun AcademicDetailsScreenPreview() {
     SkillPilotTheme {
         AcademicDetailsScreenContent(
             uiState = AcademicDetailsUiState(
+                isLoading = false,
                 college = "Sahyadri Institute of Technology",
                 degree = "B.Tech",
                 branch = "B.Tech Artificial Intelligence",

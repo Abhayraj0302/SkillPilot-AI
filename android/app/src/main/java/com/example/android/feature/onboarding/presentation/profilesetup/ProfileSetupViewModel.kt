@@ -7,6 +7,7 @@ import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,11 @@ class ProfileSetupViewModel @Inject constructor(
                         )
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+            } finally {
+                _uiState.update { it.copy(isPrefilling = false) }
+            }
         }
     }
 

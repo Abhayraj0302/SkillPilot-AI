@@ -54,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
 import com.example.android.core.ui.components.ErrorView
+import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
@@ -166,9 +167,7 @@ fun EditProfileScreenContent(
                 label = "EditProfileLoadingTransition"
             ) { isLoading ->
                 if (isLoading) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Spacer(modifier = Modifier.height(200.dp))
-                    }
+                    FormSkeleton(fieldCount = 8, multilineFieldIndex = 2)
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Full Name Input
@@ -296,7 +295,7 @@ fun EditProfileScreenContent(
 fun EditProfileScreenPreview() {
     SkillPilotTheme {
         EditProfileScreenContent(
-            uiState = EditProfileUiState(),
+            uiState = EditProfileUiState(isLoading = false),
             onFullNameChanged = {},
             onBioChanged = {},
             onPhoneChanged = {},

@@ -68,5 +68,6 @@ data class ProfileSetupUiState(
         "Other"
     ),
     val isLoading: Boolean = false,
+    val isPrefilling: Boolean = true,
     val errorMessage: String? = null
 )

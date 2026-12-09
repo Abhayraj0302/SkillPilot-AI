@@ -28,6 +28,7 @@ data class DashboardUiState(
     val recommendedOpportunityRole: String = "ML Intern",
     val recommendedOpportunityCompany: String = "NovaTech • Pune",
     val recommendedOpportunityMatch: Int = 78,
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
+    val isProfileLoaded: Boolean = false,
     val errorMessage: String? = null
 )

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
+import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
@@ -145,74 +146,78 @@ fun ProfileSetupScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Full Name Input Field
-            SPTextField(
-                value = uiState.fullName,
-                onValueChange = onFullNameChanged,
-                label = stringResource(R.string.full_name),
-                placeholder = "Aarav Sharma",
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // College Dropdown Selector
-            RoleDropdownSelector(
-                label = stringResource(R.string.college_label),
-                selectedValue = uiState.college,
-                options = uiState.collegeOptions,
-                onOptionSelected = onCollegeSelected
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Branch Dropdown Selector
-            RoleDropdownSelector(
-                label = stringResource(R.string.branch_label),
-                selectedValue = uiState.branch,
-                options = uiState.branchOptions,
-                onOptionSelected = onBranchSelected
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Semester Dropdown Selector
-            RoleDropdownSelector(
-                label = stringResource(R.string.semester_label),
-                selectedValue = uiState.semester,
-                options = uiState.semesterOptions,
-                onOptionSelected = onSemesterSelected
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Target Role Dropdown Selector
-            RoleDropdownSelector(
-                label = stringResource(R.string.target_role_label),
-                selectedValue = uiState.targetRole,
-                options = uiState.roleOptions,
-                onOptionSelected = onTargetRoleSelected
-            )
-
-            if (uiState.targetRole == "Other") {
-                Spacer(modifier = Modifier.height(12.dp))
+            if (uiState.isPrefilling) {
+                FormSkeleton(fieldCount = 5)
+            } else {
+                // Full Name Input Field
                 SPTextField(
-                    value = uiState.customTargetRole,
-                    onValueChange = onCustomTargetRoleChanged,
-                    label = stringResource(R.string.specify_target_role),
-                    placeholder = "e.g. Embedded Systems Engineer",
+                    value = uiState.fullName,
+                    onValueChange = onFullNameChanged,
+                    label = stringResource(R.string.full_name),
+                    placeholder = "Aarav Sharma",
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // College Dropdown Selector
+                RoleDropdownSelector(
+                    label = stringResource(R.string.college_label),
+                    selectedValue = uiState.college,
+                    options = uiState.collegeOptions,
+                    onOptionSelected = onCollegeSelected
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Branch Dropdown Selector
+                RoleDropdownSelector(
+                    label = stringResource(R.string.branch_label),
+                    selectedValue = uiState.branch,
+                    options = uiState.branchOptions,
+                    onOptionSelected = onBranchSelected
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Semester Dropdown Selector
+                RoleDropdownSelector(
+                    label = stringResource(R.string.semester_label),
+                    selectedValue = uiState.semester,
+                    options = uiState.semesterOptions,
+                    onOptionSelected = onSemesterSelected
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Target Role Dropdown Selector
+                RoleDropdownSelector(
+                    label = stringResource(R.string.target_role_label),
+                    selectedValue = uiState.targetRole,
+                    options = uiState.roleOptions,
+                    onOptionSelected = onTargetRoleSelected
+                )
+
+                if (uiState.targetRole == "Other") {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SPTextField(
+                        value = uiState.customTargetRole,
+                        onValueChange = onCustomTargetRoleChanged,
+                        label = stringResource(R.string.specify_target_role),
+                        placeholder = "e.g. Embedded Systems Engineer",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+            }
         }
 
         // Bottom Continue Button
         SPButton(
             text = stringResource(R.string.continue_button),
             onClick = onContinueClick,
-            isLoading = uiState.isLoading,
+            isLoading = uiState.isLoading || uiState.isPrefilling,
             modifier = Modifier.fillMaxWidth()
         )
     }
@@ -223,7 +228,7 @@ fun ProfileSetupScreenContent(
 fun ProfileSetupScreenPreview() {
     SkillPilotTheme {
         ProfileSetupScreenContent(
-            uiState = ProfileSetupUiState(),
+            uiState = ProfileSetupUiState(isPrefilling = false),
             onFullNameChanged = {},
             onCollegeSelected = {},
             onBranchSelected = {},

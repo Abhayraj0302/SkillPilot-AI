@@ -29,7 +29,12 @@ class EditProfileViewModel @Inject constructor(
 
     fun loadProfile() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { currentState ->
+                currentState.copy(
+                    isLoading = currentState.originalProfile == null,
+                    errorMessage = null
+                )
+            }
             try {
                 val profile = getProfileUseCase()
                 val isRoleInOptions = profile.targetRole in _uiState.value.roleOptions

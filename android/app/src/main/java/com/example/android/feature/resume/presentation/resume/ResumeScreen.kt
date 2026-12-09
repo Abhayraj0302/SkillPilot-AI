@@ -53,8 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.core.ui.components.EmptyState
 import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.Motion
+import com.example.android.core.ui.components.ResumeDocumentSkeleton
 import com.example.android.core.ui.components.SPButton
-import com.example.android.core.ui.components.SkeletonBlock
 import com.example.android.core.ui.theme.ResumePageBadgeBg
 import com.example.android.core.ui.theme.ResumeTextBody
 import com.example.android.core.ui.theme.ResumeTextHeader
@@ -153,12 +153,7 @@ fun ResumeScreen(
                 val currentProfile = currentState.profile
                 when {
                     currentState.isLoading -> {
-                        SkeletonBlock(
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(500.dp)
-                        )
+                        ResumeDocumentSkeleton()
                     }
 
                     currentState.error != null -> {

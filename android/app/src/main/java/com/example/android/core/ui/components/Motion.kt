@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -74,17 +75,31 @@ fun rememberIsReducedMotion(): Boolean {
 
 private val NoShimmerProgress: () -> Float = { 0f }
 val LocalShimmerProgress = staticCompositionLocalOf { NoShimmerProgress }
+private val LocalShimmerActive = staticCompositionLocalOf { false }
+
+private class ShimmerController {
+    var activePlaceholders by mutableIntStateOf(0)
+        private set
+
+    fun placeholderEntered() {
+        activePlaceholders++
+    }
+
+    fun placeholderLeft() {
+        activePlaceholders = (activePlaceholders - 1).coerceAtLeast(0)
+    }
+}
+
+private val LocalShimmerController = staticCompositionLocalOf<ShimmerController?> { null }
 
 @Composable
 fun ProvideShimmerProgress(
     content: @Composable () -> Unit
 ) {
     val isReducedMotion = rememberIsReducedMotion()
-    if (isReducedMotion) {
-        CompositionLocalProvider(LocalShimmerProgress provides NoShimmerProgress) {
-            content()
-        }
-    } else {
+    val controller = remember { ShimmerController() }
+    val isShimmerActive = !isReducedMotion && controller.activePlaceholders > 0
+    val progress = if (isShimmerActive) {
         val transition = rememberInfiniteTransition(label = "SharedShimmerTransition")
         val progressState = transition.animateFloat(
             initialValue = 0f,
@@ -95,11 +110,17 @@ fun ProvideShimmerProgress(
             ),
             label = "SharedShimmerProgress"
         )
-        val progress = remember(progressState) { { progressState.value } }
-        CompositionLocalProvider(LocalShimmerProgress provides progress) {
-            content()
-        }
+        remember(progressState) { { progressState.value } }
+    } else {
+        NoShimmerProgress
     }
+
+    CompositionLocalProvider(
+        LocalShimmerProgress provides progress,
+        LocalShimmerActive provides isShimmerActive,
+        LocalShimmerController provides controller,
+        content = content
+    )
 }
 
 @Composable
@@ -154,10 +175,19 @@ fun SkeletonBlock(
     shape: Shape = MaterialTheme.shapes.small
 ) {
     val isReducedMotion = rememberIsReducedMotion()
+    val controller = LocalShimmerController.current
+    if (!isReducedMotion && controller != null) {
+        DisposableEffect(controller) {
+            controller.placeholderEntered()
+            onDispose { controller.placeholderLeft() }
+        }
+    }
+
+    val isShimmerActive = LocalShimmerActive.current
     val baseColor = MaterialTheme.colorScheme.surfaceVariant
     val highlightColor = MaterialTheme.colorScheme.surface
 
-    if (isReducedMotion) {
+    if (isReducedMotion || !isShimmerActive) {
         Box(
             modifier = modifier
                 .clip(shape)

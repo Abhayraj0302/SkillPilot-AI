@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +27,7 @@ import com.example.android.core.datastore.TokenManager
 import com.example.android.core.datastore.UserPrefs
 import com.example.android.core.network.SessionEvent
 import com.example.android.core.network.SessionManager
+import com.example.android.core.ui.components.LoadingView
 import com.example.android.core.ui.components.SkillPilotBottomNavigation
 import kotlinx.coroutines.flow.first
 
@@ -67,11 +67,7 @@ fun AppNavGraph(
 
     val currentStartDestination = startDestination
     if (currentStartDestination == null) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        )
+        LoadingView(modifier = modifier)
         return
     }
 
