@@ -6,6 +6,7 @@ import com.example.android.feature.profile.data.remote.dto.ProfileUpdateRequestD
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.mockwebserver.MockResponse
@@ -48,13 +49,19 @@ class ProfileApiTest {
             MockResponse()
                 .setHeader("Content-Type", "application/json")
                 .setBody(
-                    """{"success":true,"message":null,"data":{"id":"user-1","fullName":"Student","email":"student@example.com","metadata":{"college":"Example University","branch":null,"yearOfStudy":"Semester 4","cgpa":null,"targetRole":null,"resumeFileName":null,"resumeUploadedDate":null,"isResumeVerified":false}}}"""
+                    """{"success":true,"message":null,"data":{"id":"user-1","fullName":"Student","email":"student@example.com","metadata":{"bio":"AI engineer","phone":"+91 9876543210","linkedinUrl":"https://linkedin.com/in/student","githubUrl":"https://github.com/student","portfolioUrl":"https://student.dev","skills":["Python","Kotlin"],"college":"Example University","branch":null,"yearOfStudy":"Semester 4","cgpa":null,"targetRole":null,"resumeFileName":null,"resumeUploadedDate":null,"isResumeVerified":false}}}"""
                 )
         )
 
         val response = api.updateProfile(
             ProfileUpdateRequestDto(
                 metadata = ProfileMetadataDto(
+                    bio = "AI engineer",
+                    phone = "+91 9876543210",
+                    linkedinUrl = "https://linkedin.com/in/student",
+                    githubUrl = "https://github.com/student",
+                    portfolioUrl = "https://student.dev",
+                    skills = listOf("Python", "Kotlin"),
                     college = "Example University",
                     branch = "Computer Science",
                     semester = "Semester 4",
@@ -75,11 +82,19 @@ class ProfileApiTest {
         val metadata = requestJson.getValue("metadata").jsonObject
         assertEquals("Example University", metadata.getValue("college").jsonPrimitive.content)
         assertEquals("Semester 4", metadata.getValue("yearOfStudy").jsonPrimitive.content)
+        assertEquals("AI engineer", metadata.getValue("bio").jsonPrimitive.content)
+        assertEquals("+91 9876543210", metadata.getValue("phone").jsonPrimitive.content)
+        assertEquals("https://linkedin.com/in/student", metadata.getValue("linkedinUrl").jsonPrimitive.content)
+        assertEquals("https://github.com/student", metadata.getValue("githubUrl").jsonPrimitive.content)
+        assertEquals("https://student.dev", metadata.getValue("portfolioUrl").jsonPrimitive.content)
+        assertEquals(listOf("Python", "Kotlin"), metadata.getValue("skills").jsonArray.map { it.jsonPrimitive.content })
         assertNull(metadata["resumeUri"])
 
         val profile = response.unwrapOrThrow(json)
         assertEquals("user-1", profile.id)
         assertEquals("Example University", profile.metadata.college)
+        assertEquals("AI engineer", profile.metadata.bio)
+        assertEquals(listOf("Python", "Kotlin"), profile.metadata.skills)
         assertNull(profile.metadata.branch)
     }
 }

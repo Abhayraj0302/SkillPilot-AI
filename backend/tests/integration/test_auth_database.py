@@ -79,11 +79,28 @@ async def test_auth_round_trip_persists_only_in_test_database(
     profile_update = await client.patch(
         "/api/v1/profile",
         headers={"Authorization": f"Bearer {login.json()['data']['access_token']}"},
-        json={"metadata": {"college": "Integration University", "yearOfStudy": "Semester 4"}},
+        json={
+            "metadata": {
+                "college": "Integration University",
+                "yearOfStudy": "Semester 4",
+                "bio": "Backend developer",
+                "phone": "+1 555 0100",
+                "linkedinUrl": "https://linkedin.com/in/integration",
+                "githubUrl": "https://github.com/integration",
+                "portfolioUrl": "https://integration.dev",
+                "skills": ["Python", "FastAPI"],
+            }
+        },
     )
     assert profile_update.status_code == 200
     stored_user = await database.database["users"].find_one({"email": email})
     assert stored_user["metadata"] == {
+        "bio": "Backend developer",
+        "phone": "+1 555 0100",
+        "linkedin_url": "https://linkedin.com/in/integration",
+        "github_url": "https://github.com/integration",
+        "portfolio_url": "https://integration.dev",
+        "skills": ["Python", "FastAPI"],
         "college": "Integration University",
         "branch": None,
         "year_of_study": "Semester 4",

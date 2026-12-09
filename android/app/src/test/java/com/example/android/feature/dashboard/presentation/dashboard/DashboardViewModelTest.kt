@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -49,10 +50,20 @@ class DashboardViewModelTest {
             semester = "Semester 6",
             targetRole = "Backend Engineer"
         )
+        private val profileFlow = MutableStateFlow<StudentProfile?>(profile)
 
         override suspend fun getProfile(): StudentProfile = profile
-        override suspend fun updateProfile(profile: StudentProfile) { this.profile = profile }
+        override fun observeProfile(): Flow<StudentProfile?> = profileFlow
+        override suspend fun updateProfile(profile: StudentProfile) {
+            this.profile = profile
+            profileFlow.value = profile
+        }
         override suspend fun updateAcademicRecord(record: AcademicRecord) {}
+
+        fun emitProfile(profile: StudentProfile) {
+            this.profile = profile
+            profileFlow.value = profile
+        }
     }
 
     private lateinit var tokenManager: FakeTokenManager
@@ -87,9 +98,20 @@ class DashboardViewModelTest {
     }
 
     @Test
+    fun observesAcademicChangesFromRoomProfileFlow() {
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        profileRepository.emitProfile(profileRepository.profile.copy(semester = "Semester 8"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Semester 8", viewModel.uiState.value.userDetails)
+    }
+
+    @Test
     fun loadUserProfile_error_setsErrorMessage() {
         val failingRepository = object : ProfileRepository {
             override suspend fun getProfile(): StudentProfile = throw RuntimeException("Network failure")
+            override fun observeProfile(): Flow<StudentProfile?> = emptyFlow()
             override suspend fun updateProfile(profile: StudentProfile) {}
             override suspend fun updateAcademicRecord(record: AcademicRecord) {}
         }

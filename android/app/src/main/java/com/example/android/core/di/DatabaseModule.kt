@@ -28,6 +28,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "skillpilot.db"
         )
+            .addMigrations(AppDatabase.MIGRATION_1_2)
             .fallbackToDestructiveMigration()
             .build()
     }

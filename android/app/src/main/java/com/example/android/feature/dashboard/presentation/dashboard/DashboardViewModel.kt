@@ -3,6 +3,7 @@ package com.example.android.feature.dashboard.presentation.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.datastore.TokenManager
+import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -43,6 +44,12 @@ class DashboardViewModel @Inject constructor(
                     }
                 }
         }
+        viewModelScope.launch {
+            getProfileUseCase.observeProfile()
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect(::applyProfile)
+        }
         loadUserProfile()
     }
 
@@ -58,29 +65,7 @@ class DashboardViewModel @Inject constructor(
             }
             try {
                 val profile = getProfileUseCase()
-                val firstName = if (profile.fullName.isNotBlank()) {
-                    extractFirstName(profile.fullName)
-                } else {
-                    _uiState.value.userName
-                }
-
-                val semesterStr = formatSemester(profile.semester)
-                val userDetailsStr = if (semesterStr.isNotBlank()) {
-                    semesterStr
-                } else {
-                    profile.college.ifBlank { _uiState.value.userDetails }
-                }
-
-                _uiState.update { currentState ->
-                    currentState.copy(
-                        isLoading = false,
-                        errorMessage = null,
-                        userName = firstName,
-                        userDetails = userDetailsStr,
-                        targetRole = profile.targetRole.ifBlank { currentState.targetRole },
-                        greetingPrefix = calculateGreetingPrefix(),
-                    )
-                }
+                applyProfile(profile)
             } catch (e: Exception) {
                 if (e is CancellationException) {
                     throw e
@@ -92,6 +77,32 @@ class DashboardViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    private fun applyProfile(profile: StudentProfile) {
+        val firstName = if (profile.fullName.isNotBlank()) {
+            extractFirstName(profile.fullName)
+        } else {
+            _uiState.value.userName
+        }
+
+        val semesterStr = formatSemester(profile.semester)
+        val userDetailsStr = if (semesterStr.isNotBlank()) {
+            semesterStr
+        } else {
+            profile.college.ifBlank { _uiState.value.userDetails }
+        }
+
+        _uiState.update { currentState ->
+            currentState.copy(
+                isLoading = false,
+                errorMessage = null,
+                userName = firstName,
+                userDetails = userDetailsStr,
+                targetRole = profile.targetRole.ifBlank { currentState.targetRole },
+                greetingPrefix = calculateGreetingPrefix(),
+            )
         }
     }
 

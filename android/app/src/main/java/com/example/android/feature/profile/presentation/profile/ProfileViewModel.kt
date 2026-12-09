@@ -29,8 +29,25 @@ class ProfileViewModel @Inject constructor(
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
+        observeProfile()
         loadProfile()
         observeStoredUserDetails()
+    }
+
+    private fun observeProfile() {
+        viewModelScope.launch {
+            getProfileUseCase.observeProfile().collect { studentProfile ->
+                if (studentProfile != null) {
+                    _uiState.update { currentState ->
+                        currentState.copy(
+                            isLoading = false,
+                            errorMessage = null,
+                            profile = studentProfile
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun loadProfile() {

@@ -9,7 +9,11 @@ import com.example.android.feature.profile.domain.model.AcademicRecord
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.repository.ProfileRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -19,6 +23,11 @@ class ProfileRepositoryImpl @Inject constructor(
     private val tokenManager: TokenManager,
     private val mapper: ProfileMapper
 ) : ProfileRepository {
+
+    override fun observeProfile(): Flow<StudentProfile?> = flow {
+        val profileId = tokenManager.userId.firstOrNull()?.takeIf { it.isNotBlank() } ?: "1"
+        emitAll(dao.getProfile(profileId).map { it?.let(mapper::toDomain) })
+    }
 
     override suspend fun getProfile(): StudentProfile = withContext(Dispatchers.IO) {
         val storedId = tokenManager.userId.firstOrNull()?.takeIf { it.isNotBlank() } ?: "1"
@@ -39,6 +48,12 @@ class ProfileRepositoryImpl @Inject constructor(
 
             if (localProfile != null && localProfile.hasMetadata() && !remoteProfile.hasMetadata()) {
                 val profileToSync = remoteProfile.copy(
+                    bio = localProfile.bio,
+                    phone = localProfile.phone,
+                    linkedinUrl = localProfile.linkedinUrl,
+                    githubUrl = localProfile.githubUrl,
+                    portfolioUrl = localProfile.portfolioUrl,
+                    skills = localProfile.skills,
                     college = localProfile.college,
                     branch = localProfile.branch,
                     semester = localProfile.semester,
@@ -93,7 +108,13 @@ class ProfileRepositoryImpl @Inject constructor(
     }
 
     private fun StudentProfile.hasMetadata(): Boolean =
-        college.isNotBlank() ||
+        bio.isNotBlank() ||
+            phone.isNotBlank() ||
+            linkedinUrl.isNotBlank() ||
+            githubUrl.isNotBlank() ||
+            portfolioUrl.isNotBlank() ||
+            skills.isNotEmpty() ||
+            college.isNotBlank() ||
             branch.isNotBlank() ||
             semester.isNotBlank() ||
             cgpa.isNotBlank() ||

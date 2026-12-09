@@ -17,6 +17,12 @@ class Role(str, Enum):
 
 
 class StudentMetadata(BaseModel):
+    bio: str | None = None
+    phone: str | None = None
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    portfolio_url: str | None = None
+    skills: list[str] = Field(default_factory=list)
     college: str | None = None
     branch: str | None = None
     year_of_study: str | None = None

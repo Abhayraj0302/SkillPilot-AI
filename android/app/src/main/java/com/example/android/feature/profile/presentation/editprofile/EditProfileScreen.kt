@@ -78,9 +78,12 @@ fun EditProfileScreen(
     EditProfileScreenContent(
         uiState = uiState,
         onFullNameChanged = viewModel::onFullNameChanged,
-        onCollegeSelected = viewModel::onCollegeSelected,
-        onBranchSelected = viewModel::onBranchSelected,
-        onSemesterSelected = viewModel::onSemesterSelected,
+        onBioChanged = viewModel::onBioChanged,
+        onPhoneChanged = viewModel::onPhoneChanged,
+        onLinkedinUrlChanged = viewModel::onLinkedinUrlChanged,
+        onGithubUrlChanged = viewModel::onGithubUrlChanged,
+        onPortfolioUrlChanged = viewModel::onPortfolioUrlChanged,
+        onSkillsChanged = viewModel::onSkillsChanged,
         onTargetRoleSelected = viewModel::onTargetRoleSelected,
         onCustomTargetRoleChanged = viewModel::onCustomTargetRoleChanged,
         onSaveClick = { viewModel.saveProfile(onNavigateBack) },
@@ -95,9 +98,12 @@ fun EditProfileScreen(
 fun EditProfileScreenContent(
     uiState: EditProfileUiState,
     onFullNameChanged: (String) -> Unit,
-    onCollegeSelected: (String) -> Unit,
-    onBranchSelected: (String) -> Unit,
-    onSemesterSelected: (String) -> Unit,
+    onBioChanged: (String) -> Unit,
+    onPhoneChanged: (String) -> Unit,
+    onLinkedinUrlChanged: (String) -> Unit,
+    onGithubUrlChanged: (String) -> Unit,
+    onPortfolioUrlChanged: (String) -> Unit,
+    onSkillsChanged: (String) -> Unit,
     onTargetRoleSelected: (String) -> Unit,
     onCustomTargetRoleChanged: (String) -> Unit,
     onSaveClick: () -> Unit,
@@ -188,32 +194,71 @@ fun EditProfileScreenContent(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // College Dropdown Selector
-                        RoleDropdownSelector(
-                            label = stringResource(R.string.college_label),
-                            selectedValue = uiState.college,
-                            options = uiState.collegeOptions,
-                            onOptionSelected = onCollegeSelected
+                        SPTextField(
+                            value = uiState.bio,
+                            onValueChange = onBioChanged,
+                            label = stringResource(R.string.bio_label),
+                            placeholder = stringResource(R.string.bio_placeholder),
+                            singleLine = false,
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Branch Dropdown Selector
-                        RoleDropdownSelector(
-                            label = stringResource(R.string.branch_label),
-                            selectedValue = uiState.branch,
-                            options = uiState.branchOptions,
-                            onOptionSelected = onBranchSelected
+                        SPTextField(
+                            value = uiState.phone,
+                            onValueChange = onPhoneChanged,
+                            label = stringResource(R.string.phone_label),
+                            placeholder = "+91 9876543210",
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Graduation Semester Dropdown Selector
-                        RoleDropdownSelector(
-                            label = stringResource(R.string.graduation_semester_label),
-                            selectedValue = uiState.semester,
-                            options = uiState.semesterOptions,
-                            onOptionSelected = onSemesterSelected
+                        SPTextField(
+                            value = uiState.linkedinUrl,
+                            onValueChange = onLinkedinUrlChanged,
+                            label = stringResource(R.string.linkedin_url_label),
+                            placeholder = "https://linkedin.com/in/your-profile",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        SPTextField(
+                            value = uiState.githubUrl,
+                            onValueChange = onGithubUrlChanged,
+                            label = stringResource(R.string.github_url_label),
+                            placeholder = "https://github.com/username",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        SPTextField(
+                            value = uiState.portfolioUrl,
+                            onValueChange = onPortfolioUrlChanged,
+                            label = stringResource(R.string.portfolio_url_label),
+                            placeholder = "https://your-portfolio.dev",
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        SPTextField(
+                            value = uiState.skillsText,
+                            onValueChange = onSkillsChanged,
+                            label = stringResource(R.string.skills_label),
+                            placeholder = stringResource(R.string.skills_placeholder),
+                            singleLine = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.skills_comma_separated_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -260,9 +305,12 @@ fun EditProfileScreenPreview() {
         EditProfileScreenContent(
             uiState = EditProfileUiState(),
             onFullNameChanged = {},
-            onCollegeSelected = {},
-            onBranchSelected = {},
-            onSemesterSelected = {},
+            onBioChanged = {},
+            onPhoneChanged = {},
+            onLinkedinUrlChanged = {},
+            onGithubUrlChanged = {},
+            onPortfolioUrlChanged = {},
+            onSkillsChanged = {},
             onTargetRoleSelected = {},
             onCustomTargetRoleChanged = {},
             onSaveClick = {},

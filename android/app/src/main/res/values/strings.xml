@@ -158,6 +158,15 @@
     <string name="edit_profile_label">Edit Profile</string>
     <string name="edit_profile_title">Edit Profile</string>
     <string name="edit_profile_headline">Update your personal details</string>
+    <string name="bio_label">Professional Bio</string>
+    <string name="bio_placeholder">A short professional introduction</string>
+    <string name="phone_label">Phone Number</string>
+    <string name="linkedin_url_label">LinkedIn URL</string>
+    <string name="github_url_label">GitHub URL</string>
+    <string name="portfolio_url_label">Portfolio URL</string>
+    <string name="skills_label">Skills</string>
+    <string name="skills_placeholder">Python, Kotlin, PyTorch</string>
+    <string name="skills_comma_separated_note">Different skills must be comma-separated</string>
     <string name="save_changes">Save Changes</string>
     <string name="email_label">Email Address</string>
     <string name="academic_details_item_label">Academic Details</string>

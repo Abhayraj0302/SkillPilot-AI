@@ -13,6 +13,12 @@ data class StudentProfileDto(
 
 @Serializable
 data class ProfileMetadataDto(
+    @SerialName("bio") val bio: String? = null,
+    @SerialName("phone") val phone: String? = null,
+    @SerialName("linkedinUrl") val linkedinUrl: String? = null,
+    @SerialName("githubUrl") val githubUrl: String? = null,
+    @SerialName("portfolioUrl") val portfolioUrl: String? = null,
+    @SerialName("skills") val skills: List<String>? = null,
     @SerialName("college") val college: String? = null,
     @SerialName("branch") val branch: String? = null,
     @SerialName("yearOfStudy") val semester: String? = null,

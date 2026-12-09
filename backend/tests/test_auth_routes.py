@@ -227,6 +227,12 @@ def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestCl
     assert set(initial_data) == {"id", "fullName", "email", "metadata"}
     assert initial_data["fullName"] == "Profile Contract"
     assert initial_data["metadata"] == {
+        "bio": None,
+        "phone": None,
+        "linkedinUrl": None,
+        "githubUrl": None,
+        "portfolioUrl": None,
+        "skills": [],
         "college": None,
         "branch": None,
         "yearOfStudy": None,
@@ -246,6 +252,12 @@ def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestCl
                 "branch": "Artificial Intelligence & ML",
                 "yearOfStudy": "Semester 4",
                 "isResumeVerified": False,
+                "bio": "Passionate AI/ML engineer building intelligent systems.",
+                "phone": "+91 9876543210",
+                "linkedinUrl": "https://linkedin.com/in/abhayraj",
+                "githubUrl": "https://github.com/abhayraj",
+                "portfolioUrl": "https://abhayraj.dev",
+                "skills": ["Python", "PyTorch", "Kotlin", "Jetpack Compose"],
             }
         },
     )
@@ -253,6 +265,12 @@ def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestCl
     assert updated_data["metadata"]["college"] == "Indian Institute of Technology"
     assert updated_data["metadata"]["yearOfStudy"] == "Semester 4"
     assert updated_data["metadata"]["isResumeVerified"] is False
+    assert updated_data["metadata"]["bio"] == "Passionate AI/ML engineer building intelligent systems."
+    assert updated_data["metadata"]["phone"] == "+91 9876543210"
+    assert updated_data["metadata"]["linkedinUrl"] == "https://linkedin.com/in/abhayraj"
+    assert updated_data["metadata"]["githubUrl"] == "https://github.com/abhayraj"
+    assert updated_data["metadata"]["portfolioUrl"] == "https://abhayraj.dev"
+    assert updated_data["metadata"]["skills"] == ["Python", "PyTorch", "Kotlin", "Jetpack Compose"]
 
     partial_update = auth_client.patch(
         "/api/v1/profile",
@@ -264,6 +282,8 @@ def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestCl
     assert partial_data["metadata"]["cgpa"] == "8.8 / 10.0"
     assert partial_data["metadata"]["targetRole"] == "ML Engineer"
     assert partial_data["metadata"]["isResumeVerified"] is False
+    assert partial_data["metadata"]["bio"] == "Passionate AI/ML engineer building intelligent systems."
+    assert partial_data["metadata"]["skills"] == ["Python", "PyTorch", "Kotlin", "Jetpack Compose"]
 
     fetched_versioned_profile = auth_client.get("/api/v1/profile", headers=headers)
     assert assert_success_envelope(fetched_versioned_profile, 200) == partial_data

@@ -4,6 +4,12 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class ProfileMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
+    bio: str | None = None
+    phone: str | None = None
+    linkedin_url: str | None = Field(default=None, alias="linkedinUrl")
+    github_url: str | None = Field(default=None, alias="githubUrl")
+    portfolio_url: str | None = Field(default=None, alias="portfolioUrl")
+    skills: list[str] = Field(default_factory=list)
     college: str | None = None
     branch: str | None = None
     year_of_study: str | None = Field(default=None, alias="yearOfStudy")

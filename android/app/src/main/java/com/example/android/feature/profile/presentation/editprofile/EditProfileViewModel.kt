@@ -40,25 +40,17 @@ class EditProfileViewModel @Inject constructor(
                 }
                 val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
 
-                val semesterOptions = _uiState.value.semesterOptions
-                val mappedSemester = when {
-                    profile.semester in semesterOptions -> profile.semester
-                    profile.semester.contains("Semester", ignoreCase = true) -> {
-                        val num = Regex("\\d+").find(profile.semester)?.value
-                        if (num != null && num.toIntOrNull() in 1..8) "Semester $num" else profile.semester
-                    }
-                    else -> profile.semester
-                }
-
                 _uiState.update { currentState ->
                     currentState.copy(
                         isLoading = false,
                         fullName = profile.fullName,
                         email = profile.email,
-                        college = profile.college,
-                        branch = profile.branch,
-                        semester = mappedSemester,
-                        cgpa = profile.cgpa,
+                        bio = profile.bio,
+                        phone = profile.phone,
+                        linkedinUrl = profile.linkedinUrl,
+                        githubUrl = profile.githubUrl,
+                        portfolioUrl = profile.portfolioUrl,
+                        skillsText = profile.skills.joinToString(", "),
                         targetRole = selectedTargetRole,
                         customTargetRole = customRole,
                         originalProfile = profile
@@ -84,20 +76,28 @@ class EditProfileViewModel @Inject constructor(
         // Email is read-only in Edit Profile screen
     }
 
-    fun onCollegeSelected(college: String) {
-        _uiState.update { it.copy(college = college) }
+    fun onBioChanged(bio: String) {
+        _uiState.update { it.copy(bio = bio) }
     }
 
-    fun onBranchSelected(branch: String) {
-        _uiState.update { it.copy(branch = branch) }
+    fun onPhoneChanged(phone: String) {
+        _uiState.update { it.copy(phone = phone) }
     }
 
-    fun onSemesterSelected(semester: String) {
-        _uiState.update { it.copy(semester = semester) }
+    fun onLinkedinUrlChanged(linkedinUrl: String) {
+        _uiState.update { it.copy(linkedinUrl = linkedinUrl) }
     }
 
-    fun onCgpaChanged(cgpa: String) {
-        _uiState.update { it.copy(cgpa = cgpa) }
+    fun onGithubUrlChanged(githubUrl: String) {
+        _uiState.update { it.copy(githubUrl = githubUrl) }
+    }
+
+    fun onPortfolioUrlChanged(portfolioUrl: String) {
+        _uiState.update { it.copy(portfolioUrl = portfolioUrl) }
+    }
+
+    fun onSkillsChanged(skillsText: String) {
+        _uiState.update { it.copy(skillsText = skillsText) }
     }
 
     fun onTargetRoleSelected(targetRole: String) {
@@ -130,10 +130,12 @@ class EditProfileViewModel @Inject constructor(
                 val updatedProfile = original.copy(
                     fullName = currentState.fullName.trim(),
                     email = original.email.ifBlank { currentState.email.trim() },
-                    college = currentState.college,
-                    branch = currentState.branch,
-                    semester = currentState.semester,
-                    cgpa = original.cgpa,
+                    bio = currentState.bio.trim(),
+                    phone = currentState.phone.trim(),
+                    linkedinUrl = currentState.linkedinUrl.trim(),
+                    githubUrl = currentState.githubUrl.trim(),
+                    portfolioUrl = currentState.portfolioUrl.trim(),
+                    skills = currentState.skillsText.split(',').map(String::trim).filter(String::isNotEmpty).distinct(),
                     targetRole = finalTargetRole,
                     resumeFileName = if (original.resumeFileName.isNotEmpty()) {
                         original.resumeFileName
