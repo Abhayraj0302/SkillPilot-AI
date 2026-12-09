@@ -44,6 +44,8 @@ import com.example.android.core.ui.components.BadgeTone
 import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
+import com.example.android.core.ui.components.StatefulButton
+import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
@@ -294,19 +296,30 @@ fun AcademicDetailsScreenContent(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
             ) {
-                SPButton(
+                val buttonState = when {
+                    uiState.isSaving -> StatefulButtonState.LOADING
+                    uiState.isSuccess -> StatefulButtonState.SUCCESS
+                    uiState.errorMessage != null -> StatefulButtonState.ERROR
+                    else -> StatefulButtonState.IDLE
+                }
+
+                StatefulButton(
                     text = stringResource(R.string.save_academic_details),
                     onClick = onSaveClick,
-                    enabled = !uiState.isLoading,
-                    isLoading = uiState.isSaving,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    loadingText = "Saving...",
+                    successText = "Saved",
+                    errorText = "Retry",
+                    state = buttonState,
+                    onErrorClick = onSaveClick,
+                    enabled = !uiState.isLoading
                 )
 
                 SPButton(
                     text = stringResource(R.string.cancel),
                     onClick = onCancelClick,
                     isOutlined = true,
-                    enabled = !uiState.isSaving,
+                    enabled = !uiState.isSaving && !uiState.isSuccess,
                     modifier = Modifier.fillMaxWidth()
                 )
             }

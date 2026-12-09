@@ -1,7 +1,9 @@
 package com.example.android.core.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -65,9 +68,22 @@ fun SkillPilotBottomNavigation(
             bottomNavItems.forEach { item ->
                 val isSelected = currentRoute == item.route
 
+                val animatedContainerColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "NavContainerColor"
+                )
+
                 val animatedIconColor by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(220),
                     label = "NavIconColor"
+                )
+
+                val animatedLabelColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "NavLabelColor"
                 )
 
                 Column(
@@ -86,12 +102,15 @@ fun SkillPilotBottomNavigation(
                         )
                 ) {
                     Box(
-                        modifier = Modifier.size(48.dp, 32.dp),
+                        modifier = Modifier
+                            .size(52.dp, 32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(animatedContainerColor),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = item.icon,
-                            contentDescription = null,
+                            contentDescription = item.title,
                             tint = animatedIconColor,
                             modifier = Modifier.size(22.dp)
                         )
@@ -102,8 +121,8 @@ fun SkillPilotBottomNavigation(
                     Text(
                         text = item.title,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = animatedLabelColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false

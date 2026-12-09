@@ -59,6 +59,8 @@ import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
+import com.example.android.core.ui.components.StatefulButton
+import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.theme.ResumePageBadgeBg
 import com.example.android.core.ui.theme.ResumeTextBody
 import com.example.android.core.ui.theme.ResumeTextHeader
@@ -277,11 +279,23 @@ fun EditProfileScreenContent(
                         Spacer(modifier = Modifier.height(32.dp))
 
                         // Save Changes Button
-                        SPButton(
+                        val buttonState = when {
+                            uiState.isSaving -> StatefulButtonState.LOADING
+                            uiState.isSuccess -> StatefulButtonState.SUCCESS
+                            uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
+                            else -> StatefulButtonState.IDLE
+                        }
+
+                        StatefulButton(
                             text = stringResource(R.string.save_changes),
                             onClick = onSaveClick,
-                            isLoading = uiState.isSaving,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            loadingText = "Saving...",
+                            successText = "Saved",
+                            errorText = "Retry",
+                            state = buttonState,
+                            onErrorClick = onSaveClick,
+                            enabled = !uiState.isLoading
                         )
                     }
                 }

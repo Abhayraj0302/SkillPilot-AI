@@ -7,6 +7,7 @@ import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -115,7 +116,7 @@ class EditProfileViewModel @Inject constructor(
 
     fun saveProfile(onSuccess: () -> Unit) {
         val currentState = _uiState.value
-        if (currentState.isSaving) return
+        if (currentState.isSaving || currentState.isSuccess) return
 
         if (currentState.fullName.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Full Name cannot be empty") }
@@ -151,6 +152,7 @@ class EditProfileViewModel @Inject constructor(
 
                 updateProfileUseCase(updatedProfile)
                 _uiState.update { it.copy(isSaving = false, isSuccess = true) }
+                delay(800)
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

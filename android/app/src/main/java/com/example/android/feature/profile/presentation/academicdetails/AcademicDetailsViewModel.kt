@@ -7,6 +7,7 @@ import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateAcademicRecordUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,7 +85,7 @@ class AcademicDetailsViewModel @Inject constructor(
 
     fun saveAcademicDetails(onSuccess: () -> Unit) {
         val currentState = _uiState.value
-        if (currentState.isSaving) return
+        if (currentState.isSaving || currentState.isSuccess) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
@@ -98,6 +99,7 @@ class AcademicDetailsViewModel @Inject constructor(
                 )
                 updateAcademicRecordUseCase(record)
                 _uiState.update { it.copy(isSaving = false, isSuccess = true) }
+                delay(800)
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
