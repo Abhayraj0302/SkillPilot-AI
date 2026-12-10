@@ -1,20 +1,41 @@
 # OS / IDE
 .DS_Store
+Thumbs.db
 .idea/
+.vscode/
+.fleet/
+.history/
 *.iml
+
 # Android
 android/local.properties
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/captures/
 *.apk
 *.aab
+
 # Backend
 backend/target/
 backend/build/
 backend/.gradle/
 backend/out/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# AI/editor agent state
+.junie/
+
 # Secrets (never push)
 .env
 *.env
@@ -24,7 +45,6 @@ google-services.json
 *.jks
 *.keystore
 *.zip
-
 
 # Python cache
 __pycache__/
