@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
+import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
 @Composable
 fun AcademicDetailsScreen(
@@ -66,6 +68,8 @@ fun AcademicDetailsScreen(
         onSemesterSelected = viewModel::onSemesterSelected,
         onGraduationYearSelected = viewModel::onGraduationYearSelected,
         onSaveClick = { viewModel.saveAcademicDetails(onNavigateBack) },
+        onRetryRefresh = viewModel::retryRefresh,
+        onRetrySync = viewModel::retryFailedSync,
         onCancelClick = onNavigateBack,
         modifier = modifier
     )
@@ -82,6 +86,8 @@ fun AcademicDetailsScreenContent(
     onGraduationYearSelected: (String) -> Unit,
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit,
+    onRetryRefresh: () -> Unit = {},
+    onRetrySync: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -178,6 +184,35 @@ fun AcademicDetailsScreenContent(
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(16.dp)
                             )
+                        }
+                    }
+
+                    if (uiState.hasCachedData) {
+                        ProfileSyncStatusBanner(
+                            isRefreshing = uiState.isRefreshing,
+                            isStale = uiState.isStale,
+                            isPendingSync = uiState.isPendingSync,
+                            isSyncFailed = uiState.isSyncFailed,
+                            onRetrySync = onRetrySync
+                        )
+                    }
+                    uiState.refreshErrorMessage?.let { refreshError ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = refreshError,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onRetryRefresh) {
+                                Text(text = "Retry")
+                            }
                         }
                     }
 

@@ -30,8 +30,13 @@ data class EditProfileUiState(
         "Other"
     ),
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val isStale: Boolean = false,
+    val isPendingSync: Boolean = false,
+    val isSyncFailed: Boolean = false,
     val isSaving: Boolean = false,
     val isSuccess: Boolean = false,
     val errorMessage: String? = null,
+    val refreshErrorMessage: String? = null,
     val originalProfile: StudentProfile? = null
 )

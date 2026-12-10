@@ -1,5 +1,6 @@
 package com.example.android.core.navigation
 
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,8 +28,8 @@ import com.example.android.core.datastore.TokenManager
 import com.example.android.core.datastore.UserPrefs
 import com.example.android.core.network.SessionEvent
 import com.example.android.core.network.SessionManager
-import com.example.android.core.ui.components.LoadingView
 import com.example.android.core.ui.components.SkillPilotBottomNavigation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -36,23 +37,37 @@ fun AppNavGraph(
     tokenManager: TokenManager,
     userPrefs: UserPrefs,
     sessionManager: SessionManager,
+    onStartDestinationReady: () -> Unit = {},
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
-    val startDestination by produceState<String?>(initialValue = null, tokenManager, userPrefs) {
-        tokenManager.hydrate()
-        val token = tokenManager.cachedAccessToken ?: tokenManager.accessToken.first()
-        val userId = tokenManager.userId.first()
-        val onboardingDone = if (!userId.isNullOrEmpty()) {
-            userPrefs.onboardingDoneForUser(userId).first()
-        } else {
-            userPrefs.onboardingDone.first()
+    val startDestination by produceState<String?>(
+        initialValue = null,
+        tokenManager,
+        userPrefs,
+        onStartDestinationReady
+    ) {
+        try {
+            tokenManager.hydrate()
+            val token = tokenManager.cachedAccessToken ?: tokenManager.accessToken.first()
+            val userId = tokenManager.userId.first()
+            val onboardingDone = if (!userId.isNullOrEmpty()) {
+                userPrefs.onboardingDoneForUser(userId).first()
+            } else {
+                userPrefs.onboardingDone.first()
+            }
+            value = when {
+                token.isNullOrEmpty() -> Routes.Welcome.route
+                !onboardingDone -> Routes.ProfileSetup.route
+                else -> Routes.Dashboard.route
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("AppNavGraph", "Could not resolve app start destination", error)
+            value = Routes.Welcome.route
         }
-        value = when {
-            token.isNullOrEmpty() -> Routes.Welcome.route
-            !onboardingDone -> Routes.ProfileSetup.route
-            else -> Routes.Dashboard.route
-        }
+        onStartDestinationReady()
     }
 
     LaunchedEffect(Unit) {
@@ -67,7 +82,6 @@ fun AppNavGraph(
 
     val currentStartDestination = startDestination
     if (currentStartDestination == null) {
-        LoadingView(modifier = modifier)
         return
     }
 

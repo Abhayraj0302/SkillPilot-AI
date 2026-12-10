@@ -11,6 +11,7 @@ import com.example.android.feature.auth.data.remote.dto.UserDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 
 interface AuthApi {
@@ -24,8 +25,14 @@ interface AuthApi {
     suspend fun refreshToken(@Body request: RefreshRequestDto): Response<ApiResponse<TokenResponseDto>>
 
     @POST("auth/logout")
-    suspend fun logout(@Body request: LogoutRequestDto = LogoutRequestDto()): Response<ApiResponse<LogoutResponseDto>>
+    suspend fun logout(
+        @Body request: LogoutRequestDto = LogoutRequestDto(),
+        @Header("Authorization") authorization: String? = null
+    ): Response<ApiResponse<LogoutResponseDto>>
 
     @GET("auth/me")
-    suspend fun getMe(): Response<ApiResponse<UserDto>>
+    suspend fun getMe(
+        @Header("Authorization") authorization: String? = null
+    ): Response<ApiResponse<UserDto>>
+
 }

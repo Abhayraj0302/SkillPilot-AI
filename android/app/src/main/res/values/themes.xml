@@ -4,4 +4,10 @@
     <style name="Theme.Android" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#E9ECE3</item>
     </style>
+
+    <style name="Theme.Android.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#E9ECE3</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Android</item>
+    </style>
 </resources>

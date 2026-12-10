@@ -2,6 +2,7 @@ import os
 import time
 from collections.abc import AsyncIterator
 
+from bson import BSON
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -9,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.core import database
 from app.core.config import settings
 from app.main import app
+from app.modules.identity import repository
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_INTEGRATION") != "1",
@@ -39,6 +41,7 @@ async def integration_client() -> AsyncIterator[tuple[AsyncClient, set[str]]]:
                 user_id = str(user["_id"])
                 await db["refresh_tokens"].delete_many({"user_id": user_id})
                 await db["audit_events"].delete_many({"user_id": user_id})
+                await db["profiles"].delete_one({"_id": user["_id"]})
                 await db["users"].delete_one({"_id": user["_id"]})
         await database.close_db()
 
@@ -59,7 +62,12 @@ async def test_auth_round_trip_persists_only_in_test_database(
     assert registration.status_code == 201
     assert registration.json()["success"] is True
     user_id = registration.json()["data"]["user"]["id"]
-    assert await database.database["users"].find_one({"email": email}) is not None
+    stored_user = await database.database["users"].find_one({"email": email})
+    assert stored_user is not None
+    assert not {"full_name", "metadata", "profile_version", "profile_update_operations"}.intersection(stored_user)
+    stored_profile = await database.database["profiles"].find_one({"_id": stored_user["_id"]})
+    assert stored_profile["full_name"] == "Integration Test"
+    assert stored_profile["skills"] == []
     assert await database.database["refresh_tokens"].count_documents({"user_id": user_id}) == 1
 
     login = await client.post(
@@ -80,7 +88,7 @@ async def test_auth_round_trip_persists_only_in_test_database(
         "/api/v1/profile",
         headers={"Authorization": f"Bearer {login.json()['data']['access_token']}"},
         json={
-            "metadata": {
+            "set": {
                 "college": "Integration University",
                 "yearOfStudy": "Semester 4",
                 "bio": "Backend developer",
@@ -88,25 +96,20 @@ async def test_auth_round_trip_persists_only_in_test_database(
                 "linkedinUrl": "https://linkedin.com/in/integration",
                 "githubUrl": "https://github.com/integration",
                 "portfolioUrl": "https://integration.dev",
-                "skills": ["Python", "FastAPI"],
-            }
+            },
+            "skills": {"add": ["Python", "FastAPI"]},
         },
     )
     assert profile_update.status_code == 200
-    stored_user = await database.database["users"].find_one({"email": email})
-    assert stored_user["metadata"] == {
-        "bio": "Backend developer",
-        "phone": "+1 555 0100",
-        "linkedin_url": "https://linkedin.com/in/integration",
-        "github_url": "https://github.com/integration",
-        "portfolio_url": "https://integration.dev",
-        "skills": ["Python", "FastAPI"],
-        "college": "Integration University",
-        "branch": None,
-        "year_of_study": "Semester 4",
-        "cgpa": None,
-        "target_role": None,
-        "resume_file_name": None,
-        "resume_uploaded_date": None,
-        "is_resume_verified": None,
-    }
+    assert profile_update.json()["data"]["skills"] == ["Python", "FastAPI"]
+    stored_profile = await database.database["profiles"].find_one({"_id": stored_user["_id"]})
+    assert stored_profile["bio"] == "Backend developer"
+    assert stored_profile["college"] == "Integration University"
+    assert stored_profile["skills"] == ["Python", "FastAPI"]
+
+    stored_user = await database.database["users"].find_one({"_id": stored_user["_id"]})
+    user_size_before_updates = len(BSON.encode(stored_user))
+    for index in range(1000):
+        await repository.update_profile(stored_user["_id"], {"bio": f"update-{index}"}, [], [])
+    user_after_updates = await database.database["users"].find_one({"_id": stored_user["_id"]})
+    assert len(BSON.encode(user_after_updates)) == user_size_before_updates

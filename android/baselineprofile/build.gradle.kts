@@ -30,6 +30,6 @@ android {
 dependencies {
     implementation(libs.androidx.junit)
     implementation(libs.androidx.espresso.core)
-    implementation("androidx.benchmark:benchmark-macro-junit4:1.3.3")
+    implementation(libs.androidx.benchmark.macro.junit4)
     implementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }

@@ -2,6 +2,7 @@ package com.example.android.feature.auth.presentation.session
 
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.network.ApiException
+import com.example.android.core.network.SessionEvent
 import com.example.android.core.network.SessionManager
 import com.example.android.feature.auth.domain.model.User
 import com.example.android.feature.auth.domain.repository.AuthRepository
@@ -9,6 +10,8 @@ import com.example.android.feature.auth.domain.usecase.GetCurrentUserUseCase
 import com.example.android.feature.auth.domain.usecase.LogoutUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -24,6 +27,7 @@ import org.junit.Test
 class SessionViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
+
 
     private class FakeAuthRepository : AuthRepository {
         var logoutCalled = false
@@ -106,7 +110,6 @@ class SessionViewModelTest {
         repository = FakeAuthRepository()
         tokenManager = FakeTokenManager()
         sessionManager = SessionManager()
-
         val logoutUseCase = LogoutUseCase(repository)
         val getCurrentUserUseCase = GetCurrentUserUseCase(repository)
 
@@ -135,6 +138,13 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun logout_clearsActiveSessionBeforeRepositoryWorkStarts() {
+        viewModel.logout()
+
+        assertEquals(SessionState.LoggedOut, viewModel.sessionState.value)
+    }
+
+    @Test
     fun logout_failure_stillClearsTokensAndEmitsLoggedOutState() {
         repository.logoutShouldFail = true
         var callbackCalled = false
@@ -148,14 +158,19 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun validateSessionOnStart_when401Error_clearsTokensAndEmitsLoggedOutState() {
+    fun validateSessionOnStart_when401ErrorEmitsSessionExpiryForAppCollector() {
         repository.getCurrentUserShouldFail401 = true
+        val event = kotlinx.coroutines.CoroutineScope(testDispatcher).async {
+            sessionManager.sessionEvents.first()
+        }
+        testDispatcher.scheduler.runCurrent()
 
         viewModel.validateSessionOnStart()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(tokenManager.isCleared)
-        assertEquals(SessionState.LoggedOut, viewModel.sessionState.value)
+        assertEquals(SessionEvent.SessionExpired, event.getCompleted())
+        assertTrue(!tokenManager.isCleared)
+        assertEquals(SessionState.Authenticated, viewModel.sessionState.value)
     }
 
     @Test
@@ -169,11 +184,11 @@ class SessionViewModelTest {
     }
 
     @Test
-    fun sessionExpiredEvent_clearsTokensAndEmitsLoggedOutState() {
+    fun sessionViewModelDoesNotCollectAppLevelSessionExpiryEvents() {
         sessionManager.emitSessionExpired()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertTrue(tokenManager.isCleared)
-        assertEquals(SessionState.LoggedOut, viewModel.sessionState.value)
+        assertTrue(!tokenManager.isCleared)
+        assertEquals(SessionState.Authenticated, viewModel.sessionState.value)
     }
 }

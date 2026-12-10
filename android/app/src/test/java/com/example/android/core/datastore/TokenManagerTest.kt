@@ -148,6 +148,41 @@ class TokenManagerTest {
     }
 
     @Test
+    fun testEncryptionFailureDoesNotPersistOrCachePlaintextTokens() = runTest {
+        val dataStore = backgroundScope.createDataStore("encrypt_fail_tokens.preferences_pb")
+        val failingAead = object : Aead {
+            override fun encrypt(plaintext: ByteArray, associatedData: ByteArray?): ByteArray {
+                throw GeneralSecurityException("Keystore unavailable")
+            }
+
+            override fun decrypt(ciphertext: ByteArray, associatedData: ByteArray?): ByteArray {
+                throw GeneralSecurityException("Keystore unavailable")
+            }
+        }
+        val tokenManager = TokenManagerImpl(
+            context = dummyContext,
+            customDataStore = dataStore,
+            customAead = failingAead
+        )
+
+        try {
+            tokenManager.saveTokens("secret_access", "secret_refresh")
+            throw AssertionError("Expected encryption to fail closed")
+        } catch (error: IllegalStateException) {
+            assertEquals("Could not encrypt auth token", error.message)
+        }
+
+        assertNull(tokenManager.cachedAccessToken)
+        val readableTokenManager = TokenManagerImpl(
+            context = dummyContext,
+            customDataStore = dataStore,
+            customAead = validAead
+        )
+        assertNull(readableTokenManager.accessToken.first())
+        assertNull(readableTokenManager.refreshToken.first())
+    }
+
+    @Test
     fun testSaveAndClearTokensAndUser() = runTest {
         val dataStore = backgroundScope.createDataStore("clear_tokens.preferences_pb")
         val tokenManager = TokenManagerImpl(

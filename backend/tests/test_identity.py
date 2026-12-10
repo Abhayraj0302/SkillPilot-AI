@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+from threading import get_ident
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, call
 
 from beanie import PydanticObjectId
@@ -8,6 +10,7 @@ from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError
 
 from app.core.deps import get_current_user, require_role
+from app.core.config import settings
 from app.core.exceptions import ApiException
 from app.core.rate_limit import rate_limiter
 from app.core.responses import ErrorResponse
@@ -22,6 +25,7 @@ from app.core.security import (
 )
 from app.modules.identity import service
 from app.modules.identity.models import RefreshToken, Role, User
+from app.modules.profile.models import Profile
 from app.modules.identity.schemas import (
     LoginRequest,
     RefreshRequest,
@@ -46,9 +50,36 @@ def make_user(password: str = "StudentPass123") -> User:
     return build_user(
         email="student@example.com",
         password_hash=hash_password(password),
-        full_name="Student User",
         role=Role.STUDENT,
     )
+
+
+def build_profile(user_id: PydanticObjectId, full_name: str = "Student User") -> Profile:
+    return Profile.model_construct(
+        id=user_id,
+        full_name=full_name,
+        skills=[],
+        updated_at=datetime.now(timezone.utc),
+    )
+
+
+@pytest.fixture(autouse=True)
+def initialize_beanie_document_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for document in (User, Profile, RefreshToken):
+        monkeypatch.setattr(
+            document,
+            "get_settings",
+            classmethod(lambda cls: SimpleNamespace(motor_collection=object())),
+        )
+
+
+def test_user_model_does_not_store_profile_fields_or_update_history() -> None:
+    assert not {
+        "full_name",
+        "metadata",
+        "profile_version",
+        "profile_update_operations",
+    }.intersection(User.model_fields)
 
 
 def build_refresh_token(**values: object) -> RefreshToken:
@@ -58,6 +89,7 @@ def build_refresh_token(**values: object) -> RefreshToken:
     values.setdefault("updated_at", now)
     values.setdefault("revoked", False)
     values.setdefault("revoked_at", None)
+    values.setdefault("rotated_at", None)
     return RefreshToken.model_construct(**values)
 
 
@@ -135,17 +167,30 @@ def test_signup_emoji_password_returns_field_validation_error(client: TestClient
 
 @pytest.mark.asyncio
 async def test_signup_persists_user_and_hashed_refresh_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    created_users: list[User] = []
+    created_accounts: list[tuple[User, Profile]] = []
     saved_tokens: list[RefreshToken] = []
+    main_thread_id = get_ident()
+    hash_thread_ids: list[int] = []
+
+    def hash_on_worker(password: str) -> str:
+        hash_thread_ids.append(get_ident())
+        return hash_password(password)
+
     monkeypatch.setattr(service, "User", build_user)
+    monkeypatch.setattr(service, "hash_password", hash_on_worker)
     monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=None))
 
-    async def create_user(user: User) -> User:
-        created_users.append(user)
+    async def create_user_with_profile(user: User, profile: Profile) -> User:
+        created_accounts.append((user, profile))
         return user
 
-    monkeypatch.setattr(service.repository, "create_user", create_user)
+    monkeypatch.setattr(service.repository, "create_user_with_profile", create_user_with_profile)
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(side_effect=lambda user_id: created_accounts[0][1]),
+    )
     monkeypatch.setattr(
         service.repository,
         "save_refresh_token",
@@ -160,12 +205,17 @@ async def test_signup_persists_user_and_hashed_refresh_token(monkeypatch: pytest
         )
     )
 
-    assert len(created_users) == 1
-    user = created_users[0]
+    assert len(created_accounts) == 1
+    user, profile = created_accounts[0]
     assert user.email == "student@example.com"
+    assert profile.id == user.id
+    assert profile.full_name == "Student User"
     assert verify_password("StudentPass123", user.password_hash)
     assert response.user.email == "student@example.com"
+    assert response.user.full_name == "Student User"
     assert decode_token(response.access_token, "access")["role"] == "student"
+    assert len(hash_thread_ids) == 1
+    assert hash_thread_ids[0] != main_thread_id
     assert len(saved_tokens) == 1
     assert saved_tokens[0].token_hash == hash_token(response.refresh_token)
 
@@ -176,7 +226,7 @@ async def test_signup_handles_duplicate_email_race(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=None))
     monkeypatch.setattr(
         service.repository,
-        "create_user",
+        "create_user_with_profile",
         AsyncMock(side_effect=DuplicateKeyError("duplicate email")),
     )
 
@@ -196,9 +246,9 @@ async def test_signup_handles_duplicate_email_race(monkeypatch: pytest.MonkeyPat
 @pytest.mark.asyncio
 async def test_signup_rejects_existing_email(monkeypatch: pytest.MonkeyPatch) -> None:
     existing_user = make_user()
-    create_user = AsyncMock()
+    create_user_with_profile = AsyncMock()
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=existing_user))
-    monkeypatch.setattr(service.repository, "create_user", create_user)
+    monkeypatch.setattr(service.repository, "create_user_with_profile", create_user_with_profile)
 
     with pytest.raises(ApiException) as error:
         await service.signup(
@@ -211,7 +261,7 @@ async def test_signup_rejects_existing_email(monkeypatch: pytest.MonkeyPatch) ->
 
     assert error.value.status_code == 409
     assert error.value.code == "EMAIL_EXISTS"
-    create_user.assert_not_awaited()
+    create_user_with_profile.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -250,17 +300,51 @@ async def test_login_performs_dummy_bcrypt_verification_for_unknown_email(
 @pytest.mark.asyncio
 async def test_login_updates_last_login_and_issues_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
     user = make_user()
+    main_thread_id = get_ident()
+    verify_thread_ids: list[int] = []
+
+    def verify_on_worker(password: str, password_hash: str) -> bool:
+        verify_thread_ids.append(get_ident())
+        return verify_password(password, password_hash)
+
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=user))
-    monkeypatch.setattr(service.repository, "save_user", AsyncMock(side_effect=lambda item: item))
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(user.id)),
+    )
+    update_last_login = AsyncMock()
+    monkeypatch.setattr(service.repository, "update_last_login", update_last_login, raising=False)
+    monkeypatch.setattr(service, "verify_password", verify_on_worker)
     monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
     monkeypatch.setattr(service.repository, "save_refresh_token", AsyncMock())
 
     response = await service.login(LoginRequest(email=user.email, password="StudentPass123"))
 
-    assert user.last_login_at is not None
     assert response.user.id == str(user.id)
     assert decode_token(response.access_token, "access")["sub"] == str(user.id)
-    service.repository.save_user.assert_awaited_once_with(user)
+    assert len(verify_thread_ids) == 1
+    assert verify_thread_ids[0] != main_thread_id
+    update_last_login.assert_awaited_once()
+    assert update_last_login.await_args.args[0] == user.id
+    assert update_last_login.await_args.args[1].tzinfo == timezone.utc
+    assert user.last_login_at is None
+    assert not hasattr(service.repository, "save_user")
+
+
+@pytest.mark.asyncio
+async def test_update_last_login_changes_only_last_login_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    collection = SimpleNamespace(update_one=AsyncMock())
+    monkeypatch.setattr(User, "get_motor_collection", classmethod(lambda cls: collection))
+    user_id = PydanticObjectId()
+    last_login_at = datetime.now(timezone.utc)
+
+    await service.repository.update_last_login(user_id, last_login_at)
+
+    collection.update_one.assert_awaited_once_with(
+        {"_id": user_id},
+        {"$set": {"last_login_at": last_login_at}},
+    )
 
 
 @pytest.mark.asyncio
@@ -289,6 +373,11 @@ async def test_refresh_rotates_persisted_token(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
     monkeypatch.setattr(service.repository, "get_refresh_token", AsyncMock(return_value=stored_token))
     monkeypatch.setattr(service.repository, "get_user_by_id", AsyncMock(return_value=user))
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(user.id)),
+    )
     monkeypatch.setattr(service.repository, "revoke_refresh_token", AsyncMock(return_value=True))
     monkeypatch.setattr(service.repository, "save_refresh_token", AsyncMock())
 
@@ -296,7 +385,7 @@ async def test_refresh_rotates_persisted_token(monkeypatch: pytest.MonkeyPatch) 
 
     assert response.user.id == str(user.id)
     assert decode_token(response.refresh_token, "refresh")["jti"] != jti
-    service.repository.revoke_refresh_token.assert_awaited_once_with(stored_token)
+    service.repository.revoke_refresh_token.assert_awaited_once_with(stored_token, rotated=True)
     service.repository.save_refresh_token.assert_awaited_once()
 
 
@@ -312,7 +401,8 @@ async def test_refresh_rejects_replayed_token_and_revokes_user_sessions(
         token_hash=hash_token(refresh_token),
         expires_at=expires_at,
         revoked=True,
-        revoked_at=datetime.now(timezone.utc) - timedelta(seconds=11),
+        revoked_at=datetime.now(timezone.utc) - timedelta(seconds=31),
+        rotated_at=datetime.now(timezone.utc) - timedelta(seconds=31),
     )
     revoke_all = AsyncMock()
     monkeypatch.setattr(service.repository, "get_refresh_token", AsyncMock(return_value=stored_token))
@@ -327,7 +417,7 @@ async def test_refresh_rejects_replayed_token_and_revokes_user_sessions(
 
 
 @pytest.mark.asyncio
-async def test_refresh_replay_within_ten_seconds_does_not_revoke_other_sessions(
+async def test_refresh_replay_within_thirty_second_rotation_grace_issues_new_pair(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user = make_user()
@@ -339,16 +429,27 @@ async def test_refresh_replay_within_ten_seconds_does_not_revoke_other_sessions(
         expires_at=expires_at,
         revoked=True,
         revoked_at=datetime.now(timezone.utc) - timedelta(seconds=5),
+        rotated_at=datetime.now(timezone.utc) - timedelta(seconds=5),
     )
     revoke_all = AsyncMock()
+    save_refresh_token = AsyncMock()
+    monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
     monkeypatch.setattr(service.repository, "get_refresh_token", AsyncMock(return_value=stored_token))
+    monkeypatch.setattr(service.repository, "get_user_by_id", AsyncMock(return_value=user))
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(user.id)),
+    )
+    monkeypatch.setattr(service.repository, "save_refresh_token", save_refresh_token)
     monkeypatch.setattr(service.repository, "revoke_all_for_user", revoke_all)
 
-    with pytest.raises(ApiException) as error:
-        await service.refresh(RefreshRequest(refresh_token=refresh_token))
+    response = await service.refresh(RefreshRequest(refresh_token=refresh_token))
 
-    assert error.value.status_code == 401
-    assert error.value.code == "INVALID_TOKEN"
+    assert response.user.id == str(user.id)
+    assert response.refresh_token != refresh_token
+    assert decode_token(response.refresh_token, "refresh")["sub"] == str(user.id)
+    save_refresh_token.assert_awaited_once()
     revoke_all.assert_not_awaited()
 
 
@@ -371,19 +472,25 @@ async def test_refresh_race_loser_does_not_revoke_other_sessions(
         expires_at=expires_at,
         revoked=True,
         revoked_at=datetime.now(timezone.utc),
+        rotated_at=datetime.now(timezone.utc),
     )
     get_refresh_token = AsyncMock(side_effect=[current_token, newly_revoked_token])
     revoke_all = AsyncMock()
     monkeypatch.setattr(service.repository, "get_refresh_token", get_refresh_token)
     monkeypatch.setattr(service.repository, "get_user_by_id", AsyncMock(return_value=user))
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(user.id)),
+    )
+    monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
+    monkeypatch.setattr(service.repository, "save_refresh_token", AsyncMock())
     monkeypatch.setattr(service.repository, "revoke_refresh_token", AsyncMock(return_value=False))
     monkeypatch.setattr(service.repository, "revoke_all_for_user", revoke_all)
 
-    with pytest.raises(ApiException) as error:
-        await service.refresh(RefreshRequest(refresh_token=refresh_token))
+    response = await service.refresh(RefreshRequest(refresh_token=refresh_token))
 
-    assert error.value.status_code == 401
-    assert error.value.code == "INVALID_TOKEN"
+    assert response.user.id == str(user.id)
     assert get_refresh_token.await_count == 2
     revoke_all.assert_not_awaited()
 
@@ -404,10 +511,11 @@ async def test_revoke_all_for_user_uses_one_update_many(
 
     collection.update_many.assert_awaited_once()
     query, update = collection.update_many.await_args.args
-    assert query == {"user_id": "user-id", "revoked": False}
+    assert query == {"user_id": "user-id"}
     assert update["$set"]["revoked"] is True
     assert update["$set"]["revoked_at"].tzinfo is not None
     assert update["$set"]["updated_at"] == update["$set"]["revoked_at"]
+    assert update["$set"]["rotated_at"] is None
 
 
 @pytest.mark.asyncio
@@ -551,6 +659,11 @@ def test_current_user_route_requires_bearer_token(
     user = make_user()
     token, _ = create_access_token(str(user.id), user.role.value)
     monkeypatch.setattr("app.core.deps.get_user_by_id", AsyncMock(return_value=user))
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(user.id)),
+    )
     logout = AsyncMock()
     monkeypatch.setattr(service, "logout", logout)
 
@@ -675,6 +788,8 @@ def test_auth_openapi_documents_error_response(client: TestClient) -> None:
     }
 
     assert auth_paths <= schema["paths"].keys()
+    assert "/api/v1/profile" in schema["paths"]
+    assert "/api/profile" not in schema["paths"]
     assert not any(path.startswith("/api/v1/identity") for path in schema["paths"])
     for path in auth_paths:
         operation = next(iter(schema["paths"][path].values()))
@@ -708,14 +823,18 @@ async def test_current_user_and_role_dependency(monkeypatch: pytest.MonkeyPatch)
     assert missing.value.code == "UNAUTHORIZED"
 
 
-def test_login_rate_limit_is_per_ip_and_email(client: TestClient) -> None:
+def test_login_rate_limit_is_per_ip_and_email(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     rate_limiter.reset()
-    service.login = AsyncMock(
-        side_effect=ApiException(
-            status_code=401,
-            code="INVALID_CREDENTIALS",
-            message="Invalid email or password",
-        )
+    monkeypatch.setattr(
+        service,
+        "login",
+        AsyncMock(
+            side_effect=ApiException(
+                status_code=401,
+                code="INVALID_CREDENTIALS",
+                message="Invalid email or password",
+            )
+        ),
     )
     payload = {"email": "limiter@example.com", "password": "StudentPass123"}
 
@@ -735,10 +854,14 @@ def test_login_rate_limit_is_per_ip_and_email(client: TestClient) -> None:
     rate_limiter.reset()
 
 
-def test_register_rate_limit_is_five_per_ip(client: TestClient) -> None:
+def test_register_rate_limit_is_per_account(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     rate_limiter.reset()
-    service.signup = AsyncMock(
-        side_effect=ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered")
+    monkeypatch.setattr(
+        service,
+        "signup",
+        AsyncMock(
+            side_effect=ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered")
+        ),
     )
     payload = {
         "email": "register-limiter@example.com",
@@ -746,7 +869,7 @@ def test_register_rate_limit_is_five_per_ip(client: TestClient) -> None:
         "full_name": "Student User",
     }
 
-    for _ in range(5):
+    for _ in range(settings.REGISTER_RATE_LIMIT_PER_ACCOUNT):
         assert client.post("/api/v1/auth/register", json=payload).status_code == 409
     limited = client.post("/api/v1/auth/register", json=payload)
 
@@ -756,10 +879,80 @@ def test_register_rate_limit_is_five_per_ip(client: TestClient) -> None:
     rate_limiter.reset()
 
 
-def test_refresh_rate_limit_is_thirty_per_ip(client: TestClient) -> None:
+def test_login_rate_limit_is_also_bounded_per_ip(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     rate_limiter.reset()
-    service.refresh = AsyncMock(
-        side_effect=ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+    monkeypatch.setattr(
+        service,
+        "login",
+        AsyncMock(
+            side_effect=ApiException(
+                status_code=401,
+                code="INVALID_CREDENTIALS",
+                message="Invalid email or password",
+            )
+        ),
+    )
+
+    for index in range(settings.LOGIN_RATE_LIMIT_PER_IP):
+        response = client.post(
+            "/api/v1/auth/login",
+            json={"email": f"ip-limit-{index}@example.com", "password": "StudentPass123"},
+        )
+        assert response.status_code == 401
+
+    limited = client.post(
+        "/api/v1/auth/login",
+        json={"email": "ip-limit-final@example.com", "password": "StudentPass123"},
+    )
+
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "RATE_LIMITED"
+    rate_limiter.reset()
+
+
+def test_registration_per_ip_limit_is_higher_than_the_previous_default(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rate_limiter.reset()
+    monkeypatch.setattr(
+        service,
+        "signup",
+        AsyncMock(
+            side_effect=ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered")
+        ),
+    )
+
+    for index in range(settings.REGISTER_RATE_LIMIT):
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"register-ip-limit-{index}@example.com",
+                "password": "StudentPass123",
+                "full_name": "Student User",
+            },
+        )
+        assert response.status_code == 409
+
+    limited = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "register-ip-limit-final@example.com",
+            "password": "StudentPass123",
+            "full_name": "Student User",
+        },
+    )
+
+    assert limited.status_code == 429
+    rate_limiter.reset()
+
+
+def test_refresh_rate_limit_is_thirty_per_ip(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    rate_limiter.reset()
+    monkeypatch.setattr(
+        service,
+        "refresh",
+        AsyncMock(side_effect=ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")),
     )
     payload = {"refresh_token": "not-a-real-refresh-token"}
 

@@ -16,4 +16,10 @@ interface ProfileDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProfile(profile: ProfileEntity)
+
+    @Query("UPDATE profiles SET lastPulledAt = :pulledAt, etag = :etag WHERE id = :id")
+    suspend fun updateLastPulledAt(id: String, pulledAt: Long, etag: String?)
+
+    @Query("DELETE FROM profiles WHERE id = :id")
+    suspend fun deleteProfile(id: String)
 }

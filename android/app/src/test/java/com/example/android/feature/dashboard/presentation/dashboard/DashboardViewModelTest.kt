@@ -1,15 +1,20 @@
 package com.example.android.feature.dashboard.presentation.dashboard
 
 import com.example.android.core.datastore.TokenManager
-import com.example.android.feature.profile.domain.model.AcademicRecord
+import com.example.android.feature.profile.domain.model.CacheFreshness
+import com.example.android.feature.profile.domain.model.ProfilePatch
+import com.example.android.feature.profile.domain.model.ProfileSnapshot
+import com.example.android.feature.profile.domain.model.ProfileSyncStatus
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.repository.ProfileRepository
+import com.example.android.feature.profile.domain.repository.ProfileSaveResult
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -54,11 +59,14 @@ class DashboardViewModelTest {
 
         override suspend fun getProfile(): StudentProfile = profile
         override fun observeProfile(): Flow<StudentProfile?> = profileFlow
-        override suspend fun updateProfile(profile: StudentProfile) {
-            this.profile = profile
-            profileFlow.value = profile
+        override fun observeProfileSnapshot(): Flow<ProfileSnapshot?> = profileFlow.map {
+            it?.let { current -> ProfileSnapshot(current, CacheFreshness.FRESH, null, ProfileSyncStatus.SYNCED) }
         }
-        override suspend fun updateAcademicRecord(record: AcademicRecord) {}
+        override suspend fun refreshProfile(force: Boolean) = Unit
+        override suspend fun updateProfile(patch: ProfilePatch): ProfileSaveResult {
+            return ProfileSaveResult.SAVED
+        }
+        override suspend fun retryFailedProfileSync() = Unit
 
         fun emitProfile(profile: StudentProfile) {
             this.profile = profile
@@ -112,8 +120,10 @@ class DashboardViewModelTest {
         val failingRepository = object : ProfileRepository {
             override suspend fun getProfile(): StudentProfile = throw RuntimeException("Network failure")
             override fun observeProfile(): Flow<StudentProfile?> = emptyFlow()
-            override suspend fun updateProfile(profile: StudentProfile) {}
-            override suspend fun updateAcademicRecord(record: AcademicRecord) {}
+            override fun observeProfileSnapshot(): Flow<ProfileSnapshot?> = emptyFlow()
+            override suspend fun refreshProfile(force: Boolean) = Unit
+            override suspend fun updateProfile(patch: ProfilePatch): ProfileSaveResult = ProfileSaveResult.SAVED
+            override suspend fun retryFailedProfileSync() = Unit
         }
         val errorViewModel = DashboardViewModel(
             getProfileUseCase = GetProfileUseCase(failingRepository),

@@ -9,6 +9,7 @@ LOGIN_FAILED = "login_failed"
 REFRESH = "refresh"
 REFRESH_REUSE_DETECTED = "refresh_reuse_detected"
 LOGOUT = "logout"
+ACCOUNT_DELETED = "account_deleted"
 RATE_LIMITED = "rate_limited"
 
 _request_context: ContextVar[dict[str, str | None] | None] = ContextVar(

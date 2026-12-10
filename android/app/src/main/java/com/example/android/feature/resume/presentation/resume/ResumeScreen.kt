@@ -215,7 +215,7 @@ fun ResumeScreen(
                                             )
                                             Spacer(modifier = Modifier.width(Spacing.xs))
                                             Text(
-                                                text = if (profile.resumeUploadedDate.isNotBlank()) profile.resumeUploadedDate else "Uploaded PDF Document",
+                                                text = "Stored on this device",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )

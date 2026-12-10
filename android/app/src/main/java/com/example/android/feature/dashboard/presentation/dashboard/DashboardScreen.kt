@@ -52,6 +52,7 @@ import com.example.android.R
 import com.example.android.core.navigation.Routes
 import com.example.android.core.ui.components.AnimatedNumberText
 import com.example.android.core.ui.components.ErrorView
+import com.example.android.core.ui.components.EmptyState
 import com.example.android.core.ui.components.InlineErrorNotice
 import com.example.android.core.ui.components.SPProgressBar
 import com.example.android.core.ui.components.SkeletonBlock
@@ -120,20 +121,16 @@ fun DashboardScreenContent(
     greetingPrefix: String = "Welcome back",
     userName: String = "Student",
     userDetails: String = "2nd year",
-    readinessScore: Int = 62,
-    gapCount: Int = 3,
-    targetRole: String = "ML Engineer",
-    bannerText: String = "Build proof,\nnot just potential.",
-    topGaps: List<DashboardGapInfo> = listOf(
-        DashboardGapInfo("SQL", "Self-reported", isAssessed = false),
-        DashboardGapInfo("Statistics", "Assessed", isAssessed = true),
-        DashboardGapInfo("MLOps", "Self-reported", isAssessed = false)
-    ),
-    nextStepTitle: String = "Next: Build with pandas",
-    nextStepSubtitle: String = "Week 2 • 3 hours",
-    recommendedOpportunityRole: String = "ML Intern",
-    recommendedOpportunityCompany: String = "NovaTech • Pune",
-    recommendedOpportunityMatch: Int = 78,
+    readinessScore: Int? = null,
+    gapCount: Int? = null,
+    targetRole: String = "",
+    bannerText: String = "",
+    topGaps: List<DashboardGapInfo> = emptyList(),
+    nextStepTitle: String = "",
+    nextStepSubtitle: String = "",
+    recommendedOpportunityRole: String = "",
+    recommendedOpportunityCompany: String = "",
+    recommendedOpportunityMatch: Int? = null,
     isLoading: Boolean = false,
     isProfileLoaded: Boolean = false,
     errorMessage: String? = null,
@@ -282,12 +279,20 @@ fun DashboardScreenContent(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AnimatedNumberText(
-                                target = readinessScore,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontFamily = RobotoMono
-                            )
+                            if (readinessScore == null) {
+                                Text(
+                                    text = "—",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            } else {
+                                AnimatedNumberText(
+                                    target = readinessScore,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontFamily = RobotoMono
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.readiness_metric),
@@ -306,13 +311,21 @@ fun DashboardScreenContent(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AnimatedNumberText(
-                                target = gapCount,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                fontFamily = RobotoMono,
-                                format = { String.format(Locale.ROOT, "%02d", it) }
-                            )
+                            if (gapCount == null) {
+                                Text(
+                                    text = "—",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            } else {
+                                AnimatedNumberText(
+                                    target = gapCount,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontFamily = RobotoMono,
+                                    format = { String.format(Locale.ROOT, "%02d", it) }
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.gaps_metric),
@@ -333,7 +346,7 @@ fun DashboardScreenContent(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = targetRole,
+                            text = targetRole.ifBlank { stringResource(R.string.dashboard_target_role_unavailable) },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -341,7 +354,7 @@ fun DashboardScreenContent(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = bannerText,
+                            text = bannerText.ifBlank { stringResource(R.string.dashboard_readiness_unavailable) },
                             style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -349,12 +362,20 @@ fun DashboardScreenContent(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // Animated Progress Bar Component
-                        SPProgressBar(progress = readinessScore / 100f)
+                        if (readinessScore == null) {
+                            Text(
+                                text = stringResource(R.string.dashboard_score_after_assessment),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            SPProgressBar(progress = readinessScore / 100f)
+                        }
 
                         Spacer(modifier = Modifier.height(14.dp))
 
                         // AI Generated Badge Row
-                        Row(
+                        if (readinessScore != null) Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -412,39 +433,43 @@ fun DashboardScreenContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Top Gaps Row with Ripple Clipping
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    topGaps.forEach { gap ->
-                        Surface(
-                            onClick = {
-                                if (FeatureFlags.ENABLE_STUB_SCREENS) {
-                                    onNavigateToRoute(Routes.GapDetail.createRoute(gap.name))
-                                }
-                            },
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                if (topGaps.isEmpty()) {
+                    EmptyState(message = stringResource(R.string.dashboard_no_skill_gaps))
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        topGaps.forEach { gap ->
+                            Surface(
+                                onClick = {
+                                    if (FeatureFlags.ENABLE_STUB_SCREENS) {
+                                        onNavigateToRoute(Routes.GapDetail.createRoute(gap.name))
+                                    }
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface
                             ) {
-                                Text(
-                                    text = gap.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1
-                                )
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        text = gap.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1
+                                    )
 
-                                Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
 
-                                StatusBadge(
-                                    text = gap.status,
-                                    tone = badgeToneFor(gap.status)
-                                )
+                                    StatusBadge(
+                                        text = gap.status,
+                                        tone = badgeToneFor(gap.status)
+                                    )
+                                }
                             }
                         }
                     }
@@ -453,38 +478,41 @@ fun DashboardScreenContent(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Next Step Banner (Lime Yellow Card with Ripple Clipping)
-                Surface(
-                    onClick = { onNavigateToRoute(Routes.Roadmap.route) },
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
+                if (nextStepTitle.isBlank()) {
+                    EmptyState(message = stringResource(R.string.dashboard_no_next_step))
+                } else {
+                    Surface(
+                        onClick = { onNavigateToRoute(Routes.Roadmap.route) },
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = nextStepTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = nextStepSubtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = nextStepTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = nextStepSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
                 }
 
@@ -501,40 +529,42 @@ fun DashboardScreenContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Opportunity Card with Ripple Clipping
-                Surface(
-                    onClick = { onNavigateToRoute(Routes.OpportunityDetail.route) },
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                if (recommendedOpportunityRole.isBlank() || recommendedOpportunityMatch == null) {
+                    EmptyState(message = stringResource(R.string.dashboard_no_recommendations))
+                } else {
+                    Surface(
+                        onClick = { onNavigateToRoute(Routes.OpportunityDetail.route) },
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column {
-                            Text(
-                                text = recommendedOpportunityRole,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = recommendedOpportunityCompany,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = recommendedOpportunityRole,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = recommendedOpportunityCompany,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            AnimatedNumberText(
+                                target = recommendedOpportunityMatch,
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontFamily = RobotoMono,
+                                format = { "$it%" }
                             )
                         }
-
-                        AnimatedNumberText(
-                            target = recommendedOpportunityMatch,
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontFamily = RobotoMono,
-                            format = { "$it%" }
-                        )
                     }
                 }
 
@@ -548,6 +578,20 @@ fun DashboardScreenContent(
 @Composable
 fun DashboardScreenPreview() {
     SkillPilotTheme {
-        DashboardScreenContent()
+        val sample = DashboardUiState.debugSample()
+        DashboardScreenContent(
+            userName = sample.userName,
+            userDetails = sample.userDetails,
+            readinessScore = sample.readinessScore,
+            gapCount = sample.gapCount,
+            targetRole = sample.targetRole,
+            bannerText = sample.bannerText,
+            topGaps = sample.topGaps.map { DashboardGapInfo(it.name, it.status, it.isAssessed) },
+            nextStepTitle = sample.nextStepTitle,
+            nextStepSubtitle = sample.nextStepSubtitle,
+            recommendedOpportunityRole = sample.recommendedOpportunityRole,
+            recommendedOpportunityCompany = sample.recommendedOpportunityCompany,
+            recommendedOpportunityMatch = sample.recommendedOpportunityMatch
+        )
     }
 }

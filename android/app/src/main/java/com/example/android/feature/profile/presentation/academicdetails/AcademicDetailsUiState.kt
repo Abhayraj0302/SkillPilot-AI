@@ -44,7 +44,13 @@ data class AcademicDetailsUiState(
         "2029"
     ),
     val isLoading: Boolean = true,
+    val hasCachedData: Boolean = false,
+    val isStale: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isPendingSync: Boolean = false,
+    val isSyncFailed: Boolean = false,
     val isSaving: Boolean = false,
     val isSuccess: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val refreshErrorMessage: String? = null
 )

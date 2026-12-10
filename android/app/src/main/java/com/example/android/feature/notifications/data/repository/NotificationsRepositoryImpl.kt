@@ -1,11 +1,13 @@
 package com.example.android.feature.notifications.data.repository
 
+import com.example.android.BuildConfig
 import com.example.android.core.navigation.Routes
 import com.example.android.feature.notifications.data.mapper.NotificationsMapper
 import com.example.android.feature.notifications.data.remote.NotificationsApi
 import com.example.android.feature.notifications.domain.model.Notification
 import com.example.android.feature.notifications.domain.model.NotificationType
 import com.example.android.feature.notifications.domain.repository.NotificationsRepository
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -15,7 +17,7 @@ class NotificationsRepositoryImpl @Inject constructor(
     private val mapper: NotificationsMapper
 ) : NotificationsRepository {
 
-    private val localNotifications = mutableListOf(
+    private val localNotifications = if (BuildConfig.DEBUG) mutableListOf(
         Notification(
             id = "notif_1",
             title = "New Opportunity Match!",
@@ -70,54 +72,50 @@ class NotificationsRepositoryImpl @Inject constructor(
             isRead = true,
             actionRoute = null
         )
-    )
+    ) else mutableListOf()
 
     override suspend fun getNotifications(): List<Notification> {
-        return try {
-            val response = api.getNotifications()
-            if (response.success && response.data != null && response.data.isNotEmpty()) {
-                val remoteList = response.data.map { mapper.mapToDomain(it) }
-                localNotifications.clear()
-                localNotifications.addAll(remoteList)
-                remoteList
-            } else {
-                localNotifications.toList()
-            }
-        } catch (e: Exception) {
-            localNotifications.toList()
+        val response = try {
+            api.getNotifications()
+        } catch (error: CancellationException) {
+            throw error
         }
+        check(response.success) { response.message ?: "Failed to load notifications" }
+        val remoteList = response.data.orEmpty().map { mapper.mapToDomain(it) }
+        if (remoteList.isEmpty() && BuildConfig.DEBUG && localNotifications.isNotEmpty()) {
+            return localNotifications.toList()
+        }
+        localNotifications.clear()
+        localNotifications.addAll(remoteList)
+        return remoteList
     }
 
     override suspend fun markRead(id: String) {
-        val index = localNotifications.indexOfFirst { it.id == id }
-        if (index != -1) {
-            localNotifications[index] = localNotifications[index].copy(isRead = true)
-        }
-        try {
-            api.markAsRead(id)
-        } catch (_: Exception) {}
+        val response = api.markAsRead(id)
+        check(response.success) { response.message ?: "Failed to mark notification as read" }
+        updateLocal(id) { it.copy(isRead = true) }
     }
 
     override suspend fun markAllRead() {
-        for (i in localNotifications.indices) {
-            localNotifications[i] = localNotifications[i].copy(isRead = true)
-        }
-        try {
-            api.markAllAsRead()
-        } catch (_: Exception) {}
+        val response = api.markAllAsRead()
+        check(response.success) { response.message ?: "Failed to mark notifications as read" }
+        localNotifications.replaceAll { it.copy(isRead = true) }
     }
 
     override suspend fun deleteNotification(id: String) {
+        val response = api.deleteNotification(id)
+        check(response.success) { response.message ?: "Failed to delete notification" }
         localNotifications.removeAll { it.id == id }
-        try {
-            api.deleteNotification(id)
-        } catch (_: Exception) {}
     }
 
     override suspend fun clearAll() {
+        val response = api.clearAllNotifications()
+        check(response.success) { response.message ?: "Failed to clear notifications" }
         localNotifications.clear()
-        try {
-            api.clearAllNotifications()
-        } catch (_: Exception) {}
+    }
+
+    private fun updateLocal(id: String, update: (Notification) -> Notification) {
+        val index = localNotifications.indexOfFirst { it.id == id }
+        if (index >= 0) localNotifications[index] = update(localNotifications[index])
     }
 }

@@ -74,8 +74,8 @@ fun OpportunityListScreen(
         onSearchQueryChange = viewModel::onSearchQueryChanged,
         onFilterSelect = viewModel::onFilterSelected,
         onBookmarkClick = viewModel::toggleBookmark,
-        onOpportunityClick = { _ ->
-            onNavigateToRoute(Routes.OpportunityDetail.route)
+        onOpportunityClick = { opportunity ->
+            onNavigateToRoute(Routes.OpportunityDetail.createRoute(opportunity.id))
         },
         onMyApplicationsClick = {
             onNavigateToRoute(Routes.MyApplications.route)

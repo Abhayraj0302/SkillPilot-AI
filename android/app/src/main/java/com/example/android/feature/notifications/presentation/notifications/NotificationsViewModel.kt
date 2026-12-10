@@ -9,6 +9,7 @@ import com.example.android.feature.notifications.domain.usecase.GetNotifications
 import com.example.android.feature.notifications.domain.usecase.MarkAllReadUseCase
 import com.example.android.feature.notifications.domain.usecase.MarkReadUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,7 @@ class NotificationsViewModel @Inject constructor(
     private val clearNotificationsUseCase: ClearNotificationsUseCase
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(NotificationsUiState())
+    private val _uiState = MutableStateFlow(NotificationsUiState().withDerivedData())
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
 
     init {
@@ -41,9 +42,10 @@ class NotificationsViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         notifications = list
-                    )
+                    ).withDerivedData()
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -63,48 +65,98 @@ class NotificationsViewModel @Inject constructor(
                     it.copy(
                         isRefreshing = false,
                         notifications = list
+                    ).withDerivedData()
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update {
+                    it.copy(
+                        isRefreshing = false,
+                        errorMessage = error.message ?: "Failed to refresh notifications"
                     )
                 }
-            } catch (_: Exception) {
-                _uiState.update { it.copy(isRefreshing = false) }
             }
         }
     }
 
     fun onCategorySelected(category: NotificationCategory) {
-        _uiState.update { it.copy(selectedCategory = category) }
+        _uiState.update { it.copy(selectedCategory = category).withDerivedData() }
     }
 
     fun markAsRead(id: String) {
         viewModelScope.launch {
-            markReadUseCase(id)
-            val updated = _uiState.value.notifications.map { notif ->
-                if (notif.id == id) notif.copy(isRead = true) else notif
+            try {
+                markReadUseCase(id)
+                val updated = _uiState.value.notifications.map { notif ->
+                    if (notif.id == id) notif.copy(isRead = true) else notif
+                }
+                _uiState.update { it.copy(notifications = updated).withDerivedData() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update { it.copy(errorMessage = error.message ?: "Failed to mark notification as read") }
             }
-            _uiState.update { it.copy(notifications = updated) }
         }
     }
 
     fun markAllAsRead() {
         viewModelScope.launch {
-            markAllReadUseCase()
-            val updated = _uiState.value.notifications.map { it.copy(isRead = true) }
-            _uiState.update { it.copy(notifications = updated) }
+            try {
+                markAllReadUseCase()
+                val updated = _uiState.value.notifications.map { it.copy(isRead = true) }
+                _uiState.update { it.copy(notifications = updated).withDerivedData() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update { it.copy(errorMessage = error.message ?: "Failed to mark notifications as read") }
+            }
         }
     }
 
     fun deleteNotification(id: String) {
         viewModelScope.launch {
-            deleteNotificationUseCase(id)
-            val updated = _uiState.value.notifications.filter { it.id != id }
-            _uiState.update { it.copy(notifications = updated) }
+            try {
+                deleteNotificationUseCase(id)
+                val updated = _uiState.value.notifications.filter { it.id != id }
+                _uiState.update { it.copy(notifications = updated).withDerivedData() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update { it.copy(errorMessage = error.message ?: "Failed to delete notification") }
+            }
         }
     }
 
     fun clearAll() {
         viewModelScope.launch {
-            clearNotificationsUseCase()
-            _uiState.update { it.copy(notifications = emptyList()) }
+            try {
+                clearNotificationsUseCase()
+                _uiState.update { it.copy(notifications = emptyList()).withDerivedData() }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update { it.copy(errorMessage = error.message ?: "Failed to clear notifications") }
+            }
         }
+    }
+
+    private fun NotificationsUiState.withDerivedData(): NotificationsUiState {
+        val filtered = when (selectedCategory) {
+            NotificationCategory.ALL -> notifications
+            NotificationCategory.UNREAD -> notifications.filter { !it.isRead }
+            NotificationCategory.CAREER -> notifications.filter {
+                it.type == com.example.android.feature.notifications.domain.model.NotificationType.OPPORTUNITY ||
+                    it.type == com.example.android.feature.notifications.domain.model.NotificationType.ROADMAP
+            }
+            NotificationCategory.SKILLS -> notifications.filter {
+                it.type == com.example.android.feature.notifications.domain.model.NotificationType.SKILL ||
+                    it.type == com.example.android.feature.notifications.domain.model.NotificationType.ASSESSMENT ||
+                    it.type == com.example.android.feature.notifications.domain.model.NotificationType.LEARNING
+            }
+            NotificationCategory.SYSTEM -> notifications.filter {
+                it.type == com.example.android.feature.notifications.domain.model.NotificationType.SYSTEM
+            }
+        }
+        return copy(
+            totalCount = notifications.size,
+            unreadCount = notifications.count { !it.isRead },
+            filteredNotifications = filtered
+        )
     }
 }

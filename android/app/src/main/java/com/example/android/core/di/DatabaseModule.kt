@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.android.core.database.AppDatabase
 import com.example.android.feature.assistant.data.local.MessageDao
+import com.example.android.feature.profile.data.local.PendingChangeDao
 import com.example.android.feature.profile.data.local.ProfileDao
 import com.example.android.feature.roadmap.data.local.RoadmapDao
 import com.example.android.feature.skills.data.local.SkillDao
@@ -28,8 +29,13 @@ object DatabaseModule {
             AppDatabase::class.java,
             "skillpilot.db"
         )
-            .addMigrations(AppDatabase.MIGRATION_1_2)
-            .fallbackToDestructiveMigration()
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5,
+                AppDatabase.MIGRATION_5_6
+            )
             .build()
     }
 
@@ -52,4 +58,7 @@ object DatabaseModule {
     fun provideMessageDao(db: AppDatabase): MessageDao {
         return db.messageDao()
     }
+
+    @Provides
+    fun providePendingChangeDao(db: AppDatabase): PendingChangeDao = db.pendingChangeDao()
 }

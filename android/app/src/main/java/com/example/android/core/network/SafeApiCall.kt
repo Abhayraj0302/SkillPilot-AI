@@ -54,7 +54,8 @@ fun <T> Response<ApiResponse<T>>.unwrapOrThrow(json: Json = defaultJson): T {
                 code = errCode,
                 message = errMsg,
                 httpStatus = httpCode,
-                fieldErrors = fieldErrors
+                fieldErrors = fieldErrors,
+                details = body.error?.details
             )
         }
     } else {
@@ -62,6 +63,7 @@ fun <T> Response<ApiResponse<T>>.unwrapOrThrow(json: Json = defaultJson): T {
         var parsedCode: String? = null
         var parsedMsg: String? = null
         var fieldErrors: Map<String, String> = emptyMap()
+        var parsedDetails: JsonElement? = null
 
         if (!errorBodyStr.isNullOrBlank()) {
             try {
@@ -69,6 +71,7 @@ fun <T> Response<ApiResponse<T>>.unwrapOrThrow(json: Json = defaultJson): T {
                 parsedCode = parsed.error?.code?.takeIf { it.isNotBlank() }
                 parsedMsg = parsed.error?.message?.takeIf { it.isNotBlank() }
                 fieldErrors = parseFieldErrors(parsed.error?.details)
+                parsedDetails = parsed.error?.details
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -81,7 +84,8 @@ fun <T> Response<ApiResponse<T>>.unwrapOrThrow(json: Json = defaultJson): T {
             code = finalCode,
             message = finalMsg,
             httpStatus = httpCode,
-            fieldErrors = fieldErrors
+            fieldErrors = fieldErrors,
+            details = parsedDetails
         )
     }
 }
@@ -103,7 +107,8 @@ fun Response<ApiResponse<Unit>>.unwrapUnitOrThrow(json: Json = defaultJson) {
                 code = errCode,
                 message = errMsg,
                 httpStatus = httpCode,
-                fieldErrors = fieldErrors
+                fieldErrors = fieldErrors,
+                details = body.error?.details
             )
         }
     } else {
@@ -111,6 +116,7 @@ fun Response<ApiResponse<Unit>>.unwrapUnitOrThrow(json: Json = defaultJson) {
         var parsedCode: String? = null
         var parsedMsg: String? = null
         var fieldErrors: Map<String, String> = emptyMap()
+        var parsedDetails: JsonElement? = null
 
         if (!errorBodyStr.isNullOrBlank()) {
             try {
@@ -118,6 +124,7 @@ fun Response<ApiResponse<Unit>>.unwrapUnitOrThrow(json: Json = defaultJson) {
                 parsedCode = parsed.error?.code?.takeIf { it.isNotBlank() }
                 parsedMsg = parsed.error?.message?.takeIf { it.isNotBlank() }
                 fieldErrors = parseFieldErrors(parsed.error?.details)
+                parsedDetails = parsed.error?.details
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -130,7 +137,8 @@ fun Response<ApiResponse<Unit>>.unwrapUnitOrThrow(json: Json = defaultJson) {
             code = finalCode,
             message = finalMsg,
             httpStatus = httpCode,
-            fieldErrors = fieldErrors
+            fieldErrors = fieldErrors,
+            details = parsedDetails
         )
     }
 }

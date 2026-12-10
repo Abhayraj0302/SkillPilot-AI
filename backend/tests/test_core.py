@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,6 +7,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings, settings
 from app.core.exceptions import ApiException
+from app.core.logging import RequestMetrics
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.responses import ApiResponse, PageResponse
 from app.core.security import (
@@ -53,19 +55,25 @@ def test_settings_validate_secret_environment_and_cors() -> None:
         Settings(**base, ENV="prod")
     with pytest.raises(ValidationError, match="must not contain"):
         Settings(**base, ENV="prod", CORS_ORIGINS=["*"])
+    with pytest.raises(ValidationError, match="REDIS_URL"):
+        Settings(**base, ENV="prod", CORS_ORIGINS=["https://client.example"])
+    with pytest.raises(ValidationError, match="MONGO_MIN_POOL_SIZE"):
+        Settings(**base, MONGO_MIN_POOL_SIZE=10, MONGO_MAX_POOL_SIZE=5)
 
     production = Settings(
         **base,
         ENV="prod",
         CORS_ORIGINS=["https://client.example"],
+        REDIS_URL="redis://localhost:6379/0",
     )
     assert production.ENV == "prod"
     assert production.LOGIN_RATE_LIMIT == 5
     assert production.LOGIN_RATE_WINDOW_SECONDS == 900
-    assert production.REGISTER_RATE_LIMIT == 5
+    assert production.REGISTER_RATE_LIMIT == 20
     assert production.REGISTER_RATE_WINDOW_SECONDS == 3600
     assert production.REFRESH_RATE_LIMIT == 30
     assert production.REFRESH_RATE_WINDOW_SECONDS == 60
+    assert production.MONGO_MAX_POOL_SIZE == 100
 
 
 def test_sliding_window_limiter_expires_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,6 +120,21 @@ def test_response_models() -> None:
     assert page.total_pages == 3
 
 
+def test_request_metrics_expose_only_aggregates_and_latency_percentiles() -> None:
+    metrics = RequestMetrics()
+    metrics.record(status_code=200, duration_seconds=0.01)
+    metrics.record(status_code=422, duration_seconds=0.02)
+    metrics.record(status_code=500, duration_seconds=0.03)
+
+    snapshot = metrics.snapshot()
+
+    assert snapshot["requests"] == 3
+    assert snapshot["errors"] == 2
+    assert snapshot["p95_latency_ms"] == 30
+    assert snapshot["p99_latency_ms"] == 30
+    assert not {"path", "email", "user_id", "ip", "user_agent"}.intersection(snapshot)
+
+
 def test_health_and_openapi_endpoints(client: TestClient) -> None:
     health_response = client.get("/health")
     docs_response = client.get("/docs")
@@ -119,6 +142,42 @@ def test_health_and_openapi_endpoints(client: TestClient) -> None:
     assert health_response.status_code == 200
     assert health_response.json()["data"]["status"] == "ok"
     assert docs_response.status_code == 200
+
+
+def test_readiness_checks_database_and_rate_limiter(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    database_ping = AsyncMock()
+    limiter_ping = AsyncMock()
+    monkeypatch.setattr("app.main.ping_database", database_ping)
+    monkeypatch.setattr("app.main.ping_rate_limiter", limiter_ping)
+
+    response = client.get("/health/ready")
+
+    assert response.status_code == 200
+    assert response.json()["data"] == {"status": "ready", "database": "ok", "rate_limiter": "ok"}
+    database_ping.assert_awaited_once()
+    limiter_ping.assert_awaited_once()
+
+
+def test_readiness_returns_service_unavailable_when_database_is_down(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.main.ping_database", AsyncMock(side_effect=RuntimeError("private detail")))
+    monkeypatch.setattr("app.main.ping_rate_limiter", AsyncMock())
+
+    response = client.get("/health/ready")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "SERVICE_NOT_READY"
+    assert "private detail" not in response.text
+
+
+def test_metrics_endpoint_returns_low_cardinality_aggregates(client: TestClient) -> None:
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert {"requests", "errors", "requests_per_second", "p95_latency_ms", "p99_latency_ms"} <= response.json().keys()
+    assert not {"path", "email", "user_id", "ip", "user_agent"}.intersection(response.json())
 
 
 def test_production_app_disables_docs_and_openapi(monkeypatch: pytest.MonkeyPatch) -> None:

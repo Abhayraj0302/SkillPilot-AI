@@ -40,7 +40,7 @@ class OpportunityListViewModel @Inject constructor(
                         totalMatchesCount = items.size,
                         highMatchCount = highMatchCount,
                         opportunities = items
-                    )
+                    ).withFilteredOpportunities()
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) {
@@ -57,28 +57,49 @@ class OpportunityListViewModel @Inject constructor(
     }
 
     fun onSearchQueryChanged(query: String) {
-        _uiState.update { it.copy(searchQuery = query) }
+        _uiState.update { it.copy(searchQuery = query).withFilteredOpportunities() }
     }
 
     fun onFilterSelected(filter: String) {
-        _uiState.update { it.copy(selectedFilter = filter) }
+        _uiState.update { it.copy(selectedFilter = filter).withFilteredOpportunities() }
     }
 
     fun toggleBookmark(opportunityId: String) {
         viewModelScope.launch {
             try {
                 toggleBookmarkUseCase(opportunityId)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                _uiState.update { state ->
+                    val updatedList = state.opportunities.map { opportunity ->
+                        if (opportunity.id == opportunityId) {
+                            opportunity.copy(isBookmarked = !opportunity.isBookmarked)
+                        } else {
+                            opportunity
+                        }
+                    }
+                    state.copy(opportunities = updatedList).withFilteredOpportunities()
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _uiState.update { it.copy(errorMessage = error.message ?: "Failed to update bookmark") }
             }
         }
-        _uiState.update { state ->
-            val updatedList = state.opportunities.map { opp ->
-                if (opp.id == opportunityId) {
-                    opp.copy(isBookmarked = !opp.isBookmarked)
-                } else opp
+    }
+
+    private fun OpportunityListUiState.withFilteredOpportunities(): OpportunityListUiState {
+        val filtered = opportunities.filter { opportunity ->
+            val matchesSearch = searchQuery.isBlank() ||
+                opportunity.title.contains(searchQuery, ignoreCase = true) ||
+                opportunity.company.contains(searchQuery, ignoreCase = true) ||
+                opportunity.skills.any { it.contains(searchQuery, ignoreCase = true) }
+            val matchesFilter = when (selectedFilter) {
+                "Full-time" -> opportunity.type.contains("Full-time", ignoreCase = true)
+                "Internship" -> opportunity.type.contains("Internship", ignoreCase = true)
+                "Remote" -> opportunity.location.contains("Remote", ignoreCase = true)
+                "High Match" -> opportunity.matchPercentage >= 85
+                else -> true
             }
-            state.copy(opportunities = updatedList)
+            matchesSearch && matchesFilter
         }
+        return copy(filteredOpportunities = filtered)
     }
 }

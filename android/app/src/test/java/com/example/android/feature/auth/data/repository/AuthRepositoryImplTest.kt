@@ -3,6 +3,7 @@ package com.example.android.feature.auth.data.repository
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.network.ApiException
 import com.example.android.core.network.ApiResponse
+import com.example.android.core.sync.ProfileAccountLifecycleController
 import com.example.android.feature.auth.data.mapper.AuthMapper
 import com.example.android.feature.auth.data.remote.AuthApi
 import com.example.android.feature.auth.data.remote.dto.LoginRequestDto
@@ -12,6 +13,10 @@ import com.example.android.feature.auth.data.remote.dto.RefreshRequestDto
 import com.example.android.feature.auth.data.remote.dto.RegisterRequestDto
 import com.example.android.feature.auth.data.remote.dto.TokenResponseDto
 import com.example.android.feature.auth.data.remote.dto.UserDto
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -27,11 +32,27 @@ import retrofit2.Response
 
 class AuthRepositoryImplTest {
 
+    private class FakeProfileAccountLifecycle : ProfileAccountLifecycleController {
+        val authenticatedAccounts = mutableListOf<String>()
+
+        override suspend fun onApplicationStarted() = Unit
+        override suspend fun onAuthenticated(accountId: String) {
+            authenticatedAccounts += accountId
+        }
+        override suspend fun onForegrounded() = Unit
+        override suspend fun purgeAccount(accountId: String) = Unit
+    }
+
     private class FakeAuthApi : AuthApi {
         var shouldFail = false
         var failStatusCode = 401
         var failErrorCode = "INVALID_CREDENTIALS"
         var failMessage = "Invalid credentials"
+        var credentialsClearedWhenLogoutStarted: (() -> Boolean)? = null
+        var wasCredentialsClearedWhenLogoutStarted: Boolean? = null
+        var authorizationOnLogout: String? = null
+        var logoutGate: CompletableDeferred<Unit>? = null
+        var logoutCompleted = false
 
         override suspend fun register(request: RegisterRequestDto): Response<ApiResponse<TokenResponseDto>> {
             if (shouldFail) {
@@ -79,14 +100,21 @@ class AuthRepositoryImplTest {
             )
         }
 
-        override suspend fun logout(request: LogoutRequestDto): Response<ApiResponse<LogoutResponseDto>> {
+        override suspend fun logout(
+            request: LogoutRequestDto,
+            authorization: String?
+        ): Response<ApiResponse<LogoutResponseDto>> {
+            wasCredentialsClearedWhenLogoutStarted = credentialsClearedWhenLogoutStarted?.invoke()
+            authorizationOnLogout = authorization
+            logoutGate?.await()
+            logoutCompleted = true
             if (shouldFail) {
                 return Response.error(500, "Server error".toResponseBody("text/plain".toMediaType()))
             }
             return Response.success(ApiResponse(success = true, data = LogoutResponseDto(loggedOut = true)))
         }
 
-        override suspend fun getMe(): Response<ApiResponse<UserDto>> {
+        override suspend fun getMe(authorization: String?): Response<ApiResponse<UserDto>> {
             return Response.success(
                 ApiResponse(
                     success = true,
@@ -145,13 +173,16 @@ class AuthRepositoryImplTest {
 
     private lateinit var api: FakeAuthApi
     private lateinit var tokenManager: TestTokenManager
+    private lateinit var profileLifecycle: FakeProfileAccountLifecycle
     private lateinit var repository: AuthRepositoryImpl
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @Before
     fun setUp() {
         api = FakeAuthApi()
         tokenManager = TestTokenManager()
-        repository = AuthRepositoryImpl(api, tokenManager, AuthMapper())
+        profileLifecycle = FakeProfileAccountLifecycle()
+        repository = AuthRepositoryImpl(api, tokenManager, AuthMapper(), profileLifecycle, applicationScope)
     }
 
     @Test
@@ -164,10 +195,24 @@ class AuthRepositoryImplTest {
         assertEquals("valid_refresh_token", tokenManager.savedRefreshToken)
         assertEquals("user_login_1", user.id)
         assertEquals("test@example.com", user.email)
+        assertEquals(listOf("user_login_1"), profileLifecycle.authenticatedAccounts)
     }
 
     @Test
-    fun login_failure_neverStoresTokens() = runBlocking {
+    fun switchingAccountsPreservesThePreviousQueueAndAuthenticatesOnlyTheNewAccount() = runBlocking {
+        tokenManager.saveUser("previous-user", "previous@example.com", "Previous User")
+
+        val user = repository.login("test@example.com", "Password123")
+
+        assertEquals(listOf("user_login_1"), profileLifecycle.authenticatedAccounts)
+        assertEquals("user_login_1", user.id)
+        assertEquals("user_login_1", tokenManager.savedUserId)
+    }
+
+    @Test
+    fun loginFailurePreservesExistingSession() = runBlocking {
+        tokenManager.saveTokens("existing-access", "existing-refresh")
+        tokenManager.saveUser("existing-user", "existing@example.com", "Existing User")
         api.shouldFail = true
         api.failStatusCode = 401
         api.failMessage = "Invalid credentials"
@@ -180,8 +225,37 @@ class AuthRepositoryImplTest {
             assertEquals(401, e.httpStatus)
         }
 
-        assertNull(tokenManager.savedAccessToken)
-        assertNull(tokenManager.savedRefreshToken)
+        assertEquals("existing-access", tokenManager.savedAccessToken)
+        assertEquals("existing-refresh", tokenManager.savedRefreshToken)
+        assertEquals("existing-user", tokenManager.savedUserId)
+    }
+
+    @Test
+    fun logout_clearsLocalCredentialsBeforeRemoteRevocation() = runBlocking {
+        tokenManager.saveTokens("access-token", "refresh-token")
+        tokenManager.saveUser("account-1", "user@example.com", "User")
+        api.credentialsClearedWhenLogoutStarted = { tokenManager.isCleared }
+
+        repository.logout()
+
+        assertEquals(true, api.wasCredentialsClearedWhenLogoutStarted)
+        assertEquals("Bearer access-token", api.authorizationOnLogout)
+        assertTrue(tokenManager.isCleared)
+    }
+
+    @Test
+    fun logoutReturnsWithoutWaitingForRemoteRevocation() = runBlocking {
+        tokenManager.saveTokens("access-token", "refresh-token")
+        tokenManager.saveUser("account-1", "user@example.com", "User")
+        val remoteLogoutGate = CompletableDeferred<Unit>()
+        api.logoutGate = remoteLogoutGate
+
+        repository.logout()
+
+        assertTrue(tokenManager.isCleared)
+        assertEquals(false, api.logoutCompleted)
+        remoteLogoutGate.complete(Unit)
+        assertTrue(api.logoutCompleted)
     }
 
     @Test
@@ -197,7 +271,9 @@ class AuthRepositoryImplTest {
     }
 
     @Test
-    fun register_failure_neverStoresTokens() = runBlocking {
+    fun register_failurePreservesExistingSession() = runBlocking {
+        tokenManager.saveTokens("existing-access", "existing-refresh")
+        tokenManager.saveUser("existing-user", "existing@example.com", "Existing User")
         api.shouldFail = true
         api.failStatusCode = 409
         api.failErrorCode = "EMAIL_EXISTS"
@@ -211,8 +287,9 @@ class AuthRepositoryImplTest {
             assertEquals(409, e.httpStatus)
         }
 
-        assertNull(tokenManager.savedAccessToken)
-        assertNull(tokenManager.savedRefreshToken)
+        assertEquals("existing-access", tokenManager.savedAccessToken)
+        assertEquals("existing-refresh", tokenManager.savedRefreshToken)
+        assertEquals("existing-user", tokenManager.savedUserId)
     }
 
     @Test

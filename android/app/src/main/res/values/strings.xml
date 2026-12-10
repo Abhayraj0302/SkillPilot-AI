@@ -23,6 +23,12 @@
     <string name="recommended_header">Recommended for you</string>
     <string name="next_step_title">Next: Build with pandas</string>
     <string name="next_step_subtitle">Week 2 • 3 hours</string>
+    <string name="dashboard_target_role_unavailable">No target role selected</string>
+    <string name="dashboard_readiness_unavailable">Your readiness report will appear here</string>
+    <string name="dashboard_score_after_assessment">Complete an assessment to see your readiness score.</string>
+    <string name="dashboard_no_skill_gaps">Skill gaps will appear when assessment data is available.</string>
+    <string name="dashboard_no_next_step">Your next roadmap step will appear when it is ready.</string>
+    <string name="dashboard_no_recommendations">No recommended opportunities are available yet.</string>
 
     <!-- Skills -->
     <string name="my_skill_profile">My skill profile</string>
@@ -172,6 +178,16 @@
     <string name="email_label">Email Address</string>
     <string name="academic_details_item_label">Academic Details</string>
     <string name="privacy_security_label">Privacy &amp; Security</string>
+    <string name="privacy_title">Privacy &amp; Security</string>
+    <string name="privacy_description">Manage your account and the local data stored on this device.</string>
+    <string name="privacy_local_data_title">Offline data</string>
+    <string name="privacy_local_data_description">Profile data and pending offline edits are tied to your account. Deleting your account removes your local profile cache and pending profile changes.</string>
+    <string name="delete_account_button">Delete account</string>
+    <string name="delete_account_confirmation_title">Delete your account?</string>
+    <string name="delete_account_confirmation_message">This permanently deletes your SkillPilot account and profile, and removes pending offline profile edits from this device. Security audit records may be retained for service integrity.</string>
+    <string name="delete_account_confirm">Delete permanently</string>
+    <string name="deleting_account">Deleting account…</string>
+    <string name="account_deletion_local_cleanup_warning">Your account was deleted, but some local data could not be removed. Clear SkillPilot app storage to remove remaining data.</string>
     <string name="settings_label">Settings &amp; Preferences</string>
     <string name="target_role_prefix">Target: %1$s</string>
     <string name="profile_not_found">Profile information unavailable.</string>

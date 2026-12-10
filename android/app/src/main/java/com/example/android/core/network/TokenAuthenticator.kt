@@ -46,6 +46,8 @@ class TokenAuthenticator @Inject constructor(
         }
 
         val failedToken = response.request.header("Authorization")?.removePrefix("Bearer ")
+        val expectedAccountId = response.request.header("X-Expected-Account-Id")
+        if (expectedAccountId != null && tokenManager.cachedUserId != expectedAccountId) return null
 
         val currentAccessToken = tokenManager.cachedAccessToken
             ?: runBlocking { tokenManager.accessToken.firstOrNull() }
@@ -59,8 +61,6 @@ class TokenAuthenticator @Inject constructor(
         val currentRefreshToken = runBlocking { tokenManager.refreshToken.firstOrNull() }
 
         if (currentRefreshToken.isNullOrBlank()) {
-            runBlocking { tokenManager.clearTokens() }
-            sessionManager.emitSessionExpired()
             return null
         }
 
@@ -87,6 +87,12 @@ class TokenAuthenticator @Inject constructor(
                     val apiResponse = json.decodeFromString<ApiResponse<TokenResponseDto>>(responseBody)
                     val tokenData = apiResponse.data
                     if (apiResponse.success && tokenData != null) {
+                        if (expectedAccountId != null &&
+                            (tokenManager.cachedUserId != expectedAccountId ||
+                                tokenData.user?.id?.let { it != expectedAccountId } == true)
+                        ) {
+                            return null
+                        }
                         runBlocking {
                             tokenManager.saveTokens(tokenData.accessToken, tokenData.refreshToken)
                             tokenData.user?.let { user ->
@@ -97,8 +103,6 @@ class TokenAuthenticator @Inject constructor(
                             .header("Authorization", "Bearer ${tokenData.accessToken}")
                             .build()
                     } else {
-                        runBlocking { tokenManager.clearTokens() }
-                        sessionManager.emitSessionExpired()
                         null
                     }
                 } else {

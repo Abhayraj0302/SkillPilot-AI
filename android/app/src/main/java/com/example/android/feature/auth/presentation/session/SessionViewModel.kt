@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.datastore.TokenManager
 import com.example.android.core.network.ApiException
-import com.example.android.core.network.SessionEvent
 import com.example.android.core.network.SessionManager
 import com.example.android.feature.auth.domain.usecase.GetCurrentUserUseCase
 import com.example.android.feature.auth.domain.usecase.LogoutUseCase
@@ -13,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -34,12 +34,11 @@ class SessionViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            sessionManager.sessionEvents.collect { event ->
-                when (event) {
-                    SessionEvent.SessionExpired -> {
-                        tokenManager.clearTokens()
-                        _sessionState.value = SessionState.LoggedOut
-                    }
+            tokenManager.userId.collect { userId ->
+                _sessionState.value = if (userId.isNullOrBlank()) {
+                    SessionState.LoggedOut
+                } else {
+                    SessionState.Authenticated
                 }
             }
         }
@@ -53,7 +52,6 @@ class SessionViewModel @Inject constructor(
                     getCurrentUserUseCase()
                 } catch (e: ApiException) {
                     if (e.httpStatus == 401) {
-                        tokenManager.clearTokens()
                         sessionManager.emitSessionExpired()
                     }
                 } catch (_: Exception) {
@@ -64,6 +62,7 @@ class SessionViewModel @Inject constructor(
     }
 
     fun logout(onSuccess: () -> Unit = {}) {
+        _sessionState.value = SessionState.LoggedOut
         viewModelScope.launch {
             try {
                 logoutUseCase()

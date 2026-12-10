@@ -1,6 +1,7 @@
 package com.example.android.feature.dashboard.presentation.dashboard
 
 import androidx.compose.runtime.Immutable
+import com.example.android.BuildConfig
 
 @Immutable
 data class SkillGapItem(
@@ -12,23 +13,44 @@ data class SkillGapItem(
 @Immutable
 data class DashboardUiState(
     val greetingPrefix: String = "Welcome back",
-    val userName: String = "Student",
-    val userDetails: String = "2nd year",
-    val readinessScore: Int = 62,
-    val gapCount: Int = 3,
-    val targetRole: String = "ML Engineer",
-    val bannerText: String = "Build proof,\nnot just potential.",
-    val topGaps: List<SkillGapItem> = listOf(
-        SkillGapItem("SQL", "Self-reported", isAssessed = false),
-        SkillGapItem("Statistics", "Assessed", isAssessed = true),
-        SkillGapItem("MLOps", "Self-reported", isAssessed = false)
-    ),
-    val nextStepTitle: String = "Next: Build with pandas",
-    val nextStepSubtitle: String = "Week 2 • 3 hours",
-    val recommendedOpportunityRole: String = "ML Intern",
-    val recommendedOpportunityCompany: String = "NovaTech • Pune",
-    val recommendedOpportunityMatch: Int = 78,
+    val userName: String = "",
+    val userDetails: String = "",
+    val readinessScore: Int? = null,
+    val gapCount: Int? = null,
+    val targetRole: String = "",
+    val bannerText: String = "",
+    val topGaps: List<SkillGapItem> = emptyList(),
+    val nextStepTitle: String = "",
+    val nextStepSubtitle: String = "",
+    val recommendedOpportunityRole: String = "",
+    val recommendedOpportunityCompany: String = "",
+    val recommendedOpportunityMatch: Int? = null,
     val isLoading: Boolean = true,
     val isProfileLoaded: Boolean = false,
     val errorMessage: String? = null
-)
+) {
+    companion object {
+        fun debugSample(): DashboardUiState = if (BuildConfig.DEBUG) {
+            DashboardUiState(
+                userName = "Student",
+                userDetails = "2nd year",
+                readinessScore = 62,
+                gapCount = 3,
+                targetRole = "ML Engineer",
+                bannerText = "Build proof,\nnot just potential.",
+                topGaps = listOf(
+                    SkillGapItem("SQL", "Self-reported"),
+                    SkillGapItem("Statistics", "Assessed", isAssessed = true),
+                    SkillGapItem("MLOps", "Self-reported")
+                ),
+                nextStepTitle = "Next: Build with pandas",
+                nextStepSubtitle = "Week 2 • 3 hours",
+                recommendedOpportunityRole = "ML Intern",
+                recommendedOpportunityCompany = "NovaTech • Pune",
+                recommendedOpportunityMatch = 78
+            )
+        } else {
+            DashboardUiState()
+        }
+    }
+}

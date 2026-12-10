@@ -25,7 +25,7 @@ class DashboardViewModel @Inject constructor(
     private val tokenManager: TokenManager,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(DashboardUiState())
+    private val _uiState = MutableStateFlow(DashboardUiState.debugSample())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
     private var profileLoadJob: Job? = null
 

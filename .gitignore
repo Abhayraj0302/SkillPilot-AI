@@ -13,6 +13,8 @@ android/.gradle/
 android/.kotlin/
 android/build/
 android/app/build/
+android/app/schemas/
+android/baselineprofile/build/
 android/captures/
 *.apk
 *.aab

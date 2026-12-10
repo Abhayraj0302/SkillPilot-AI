@@ -1,9 +1,12 @@
 package com.example.android.feature.profile.presentation.profile
 
-import com.example.android.core.datastore.TokenManager
-import com.example.android.feature.profile.domain.model.AcademicRecord
+import com.example.android.feature.profile.domain.model.CacheFreshness
+import com.example.android.feature.profile.domain.model.ProfilePatch
+import com.example.android.feature.profile.domain.model.ProfileSnapshot
+import com.example.android.feature.profile.domain.model.ProfileSyncStatus
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.repository.ProfileRepository
+import com.example.android.feature.profile.domain.repository.ProfileSaveResult
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
 import kotlinx.coroutines.CompletableDeferred
@@ -11,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -27,18 +31,6 @@ class ProfileViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
 
-    private class FakeTokenManager : TokenManager {
-        override val cachedAccessToken: String? = null
-        override val accessToken: Flow<String?> = MutableStateFlow(null)
-        override val refreshToken: Flow<String?> = MutableStateFlow(null)
-        override val userId: Flow<String?> = MutableStateFlow("user_1")
-        override val userEmail: Flow<String?> = MutableStateFlow("alex@example.com")
-        override val userFullName: Flow<String?> = MutableStateFlow("Alex Student")
-
-        override suspend fun saveTokens(accessToken: String, refreshToken: String) = Unit
-        override suspend fun saveUser(id: String, email: String, fullName: String) = Unit
-        override suspend fun clearTokens() = Unit
-    }
 
     private class FakeProfileRepository : ProfileRepository {
         val profile = StudentProfile(
@@ -58,9 +50,15 @@ class ProfileViewModelTest {
 
         override fun observeProfile(): Flow<StudentProfile?> = profileFlow
 
-        override suspend fun updateProfile(profile: StudentProfile) = Unit
+        override fun observeProfileSnapshot(): Flow<ProfileSnapshot?> = profileFlow.map {
+            it?.let { current -> ProfileSnapshot(current, CacheFreshness.FRESH, null, ProfileSyncStatus.SYNCED) }
+        }
 
-        override suspend fun updateAcademicRecord(record: AcademicRecord) = Unit
+        override suspend fun refreshProfile(force: Boolean) = Unit
+
+        override suspend fun updateProfile(patch: ProfilePatch): ProfileSaveResult = ProfileSaveResult.SAVED
+
+        override suspend fun retryFailedProfileSync() = Unit
     }
 
     private lateinit var repository: FakeProfileRepository
@@ -72,8 +70,7 @@ class ProfileViewModelTest {
         repository = FakeProfileRepository()
         viewModel = ProfileViewModel(
             getProfileUseCase = GetProfileUseCase(repository),
-            updateProfileUseCase = UpdateProfileUseCase(repository),
-            tokenManager = FakeTokenManager()
+            updateProfileUseCase = UpdateProfileUseCase(repository)
         )
     }
 

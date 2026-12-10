@@ -3,6 +3,7 @@ package com.example.android.feature.onboarding.presentation.profilesetup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.datastore.UserPrefs
+import com.example.android.feature.profile.domain.model.ProfilePatch
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
@@ -24,25 +25,22 @@ class ProfileSetupViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ProfileSetupUiState())
     val uiState: StateFlow<ProfileSetupUiState> = _uiState.asStateFlow()
+    private var originalProfile: StudentProfile? = null
+    private var formStartState: ProfileSetupUiState? = null
 
     init {
         viewModelScope.launch {
             try {
                 val profile = getProfileUseCase()
+                originalProfile = profile
                 if (profile.fullName.isNotBlank()) {
-                    _uiState.update { state ->
-                        state.copy(
-                            fullName = profile.fullName,
-                            college = profile.college.ifBlank { state.college },
-                            branch = profile.branch.ifBlank { state.branch },
-                            semester = profile.semester.ifBlank { state.semester },
-                            targetRole = profile.targetRole.ifBlank { state.targetRole }
-                        )
-                    }
+                    _uiState.update { state -> state.withProfileDefaults(profile) }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                _uiState.update { it.copy(errorMessage = "Could not load profile details.") }
             } finally {
+                formStartState = _uiState.value
                 _uiState.update { it.copy(isPrefilling = false) }
             }
         }
@@ -90,25 +88,47 @@ class ProfileSetupViewModel @Inject constructor(
             _uiState.update { currentState -> currentState.copy(isLoading = true) }
             try {
                 val currentState = _uiState.value
+                val original = originalProfile ?: getProfileUseCase()
+                val baseline = formStartState ?: currentState
                 val finalRole = if (currentState.targetRole == "Other") {
                     currentState.customTargetRole.ifBlank { "Other" }
                 } else {
                     currentState.targetRole
                 }
-                val existing = try { getProfileUseCase() } catch (_: Exception) { StudentProfile() }
-                val updated = existing.copy(
-                    fullName = currentState.fullName.ifBlank { existing.fullName },
-                    college = currentState.college,
-                    branch = currentState.branch,
-                    semester = currentState.semester,
-                    targetRole = finalRole
-                )
-                updateProfileUseCase(updated)
-            } catch (_: Exception) {}
+                val fields = buildMap {
+                    val fullName = currentState.fullName.trim().ifBlank { original.fullName }
+                    if (fullName != baseline.fullName && fullName != original.fullName) put("fullName", fullName)
+                    if (currentState.college != baseline.college && currentState.college != original.college) {
+                        put("college", currentState.college)
+                    }
+                    if (currentState.branch != baseline.branch && currentState.branch != original.branch) {
+                        put("branch", currentState.branch)
+                    }
+                    if (currentState.semester != baseline.semester && currentState.semester != original.semester) {
+                        put("yearOfStudy", currentState.semester)
+                    }
+                    if (finalRole != baseline.targetRole && finalRole != original.targetRole) {
+                        put("targetRole", finalRole)
+                    }
+                }
+                if (fields.isNotEmpty()) updateProfileUseCase(ProfilePatch(fields))
+                userPrefs.setOnboardingDone(true)
+                onSuccess()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(errorMessage = "Could not save profile details.") }
+            } finally {
+                _uiState.update { it.copy(isLoading = false) }
+            }
 
-            userPrefs.setOnboardingDone(true)
-            _uiState.update { currentState -> currentState.copy(isLoading = false) }
-            onSuccess()
         }
     }
+
+    private fun ProfileSetupUiState.withProfileDefaults(profile: StudentProfile): ProfileSetupUiState = copy(
+        fullName = profile.fullName,
+        college = profile.college.ifBlank { college },
+        branch = profile.branch.ifBlank { branch },
+        semester = profile.semester.ifBlank { semester },
+        targetRole = profile.targetRole.ifBlank { targetRole }
+    )
 }

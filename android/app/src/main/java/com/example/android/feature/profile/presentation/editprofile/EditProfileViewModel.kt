@@ -2,12 +2,16 @@ package com.example.android.feature.profile.presentation.editprofile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.android.feature.profile.domain.model.CacheFreshness
+import com.example.android.feature.profile.domain.model.ProfilePatch
+import com.example.android.feature.profile.domain.model.ProfileSyncStatus
+import com.example.android.feature.profile.domain.model.SkillMutation
 import com.example.android.feature.profile.domain.model.StudentProfile
+import com.example.android.feature.profile.domain.repository.ProfileSaveResult
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,9 +27,40 @@ class EditProfileViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
+    private var hasEditedInputs = false
+    private var refreshInProgress = false
 
     init {
+        observeProfile()
         loadProfile()
+    }
+
+    private fun observeProfile() {
+        viewModelScope.launch {
+            getProfileUseCase.observeProfileSnapshot().collect { snapshot ->
+                if (snapshot == null) {
+                    if (_uiState.value.originalProfile != null) {
+                        hasEditedInputs = false
+                        refreshInProgress = false
+                        _uiState.value = EditProfileUiState()
+                    }
+                    return@collect
+                }
+                if (!hasEditedInputs || _uiState.value.originalProfile == null) {
+                    applyProfile(snapshot.profile)
+                }
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        isStale = snapshot.freshness == CacheFreshness.STALE,
+                        isPendingSync = snapshot.syncStatus == ProfileSyncStatus.PENDING,
+                        isSyncFailed = snapshot.syncStatus == ProfileSyncStatus.FAILED,
+                        refreshErrorMessage = null
+                    )
+                }
+                if (snapshot.freshness == CacheFreshness.STALE) refreshProfile()
+            }
+        }
     }
 
     fun loadProfile() {
@@ -38,30 +73,7 @@ class EditProfileViewModel @Inject constructor(
             }
             try {
                 val profile = getProfileUseCase()
-                val isRoleInOptions = profile.targetRole in _uiState.value.roleOptions
-                val selectedTargetRole = when {
-                    profile.targetRole.isEmpty() -> ""
-                    isRoleInOptions -> profile.targetRole
-                    else -> "Other"
-                }
-                val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
-
-                _uiState.update { currentState ->
-                    currentState.copy(
-                        isLoading = false,
-                        fullName = profile.fullName,
-                        email = profile.email,
-                        bio = profile.bio,
-                        phone = profile.phone,
-                        linkedinUrl = profile.linkedinUrl,
-                        githubUrl = profile.githubUrl,
-                        portfolioUrl = profile.portfolioUrl,
-                        skillsText = profile.skills.joinToString(", "),
-                        targetRole = selectedTargetRole,
-                        customTargetRole = customRole,
-                        originalProfile = profile
-                    )
-                }
+                if (!hasEditedInputs) applyProfile(profile)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _uiState.update { currentState ->
@@ -74,7 +86,68 @@ class EditProfileViewModel @Inject constructor(
         }
     }
 
+    private fun applyProfile(profile: StudentProfile) {
+        val isRoleInOptions = profile.targetRole in _uiState.value.roleOptions
+        val selectedTargetRole = when {
+            profile.targetRole.isEmpty() -> ""
+            isRoleInOptions -> profile.targetRole
+            else -> "Other"
+        }
+        val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
+
+        _uiState.update { currentState ->
+            currentState.copy(
+                isLoading = false,
+                fullName = profile.fullName,
+                email = profile.email,
+                bio = profile.bio,
+                phone = profile.phone,
+                linkedinUrl = profile.linkedinUrl,
+                githubUrl = profile.githubUrl,
+                portfolioUrl = profile.portfolioUrl,
+                skillsText = profile.skills.joinToString(", "),
+                targetRole = selectedTargetRole,
+                customTargetRole = customRole,
+                originalProfile = profile
+            )
+        }
+    }
+
+    private fun refreshProfile() {
+        if (refreshInProgress) return
+        refreshInProgress = true
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, refreshErrorMessage = null) }
+            try {
+                getProfileUseCase.refreshProfile(force = true)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(refreshErrorMessage = "Could not refresh the saved profile.") }
+            } finally {
+                refreshInProgress = false
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    fun retryRefresh() {
+        refreshProfile()
+    }
+
+
+    fun retryFailedSync() {
+        viewModelScope.launch {
+            try {
+                getProfileUseCase.retryFailedProfileSync()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(refreshErrorMessage = "Could not retry profile synchronization.") }
+            }
+        }
+    }
+
     fun onFullNameChanged(fullName: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(fullName = fullName, errorMessage = null) }
     }
 
@@ -83,34 +156,42 @@ class EditProfileViewModel @Inject constructor(
     }
 
     fun onBioChanged(bio: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(bio = bio) }
     }
 
     fun onPhoneChanged(phone: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(phone = phone) }
     }
 
     fun onLinkedinUrlChanged(linkedinUrl: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(linkedinUrl = linkedinUrl) }
     }
 
     fun onGithubUrlChanged(githubUrl: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(githubUrl = githubUrl) }
     }
 
     fun onPortfolioUrlChanged(portfolioUrl: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(portfolioUrl = portfolioUrl) }
     }
 
     fun onSkillsChanged(skillsText: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(skillsText = skillsText) }
     }
 
     fun onTargetRoleSelected(targetRole: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(targetRole = targetRole) }
     }
 
     fun onCustomTargetRoleChanged(customTargetRole: String) {
+        hasEditedInputs = true
         _uiState.update { it.copy(customTargetRole = customTargetRole) }
     }
 
@@ -132,27 +213,38 @@ class EditProfileViewModel @Inject constructor(
                     currentState.targetRole
                 }
 
-                val original = currentState.originalProfile ?: StudentProfile()
-                val updatedProfile = original.copy(
-                    fullName = currentState.fullName.trim(),
-                    email = original.email.ifBlank { currentState.email.trim() },
-                    bio = currentState.bio.trim(),
-                    phone = currentState.phone.trim(),
-                    linkedinUrl = currentState.linkedinUrl.trim(),
-                    githubUrl = currentState.githubUrl.trim(),
-                    portfolioUrl = currentState.portfolioUrl.trim(),
-                    skills = currentState.skillsText.split(',').map(String::trim).filter(String::isNotEmpty).distinct(),
-                    targetRole = finalTargetRole,
-                    resumeFileName = if (original.resumeFileName.isNotEmpty()) {
-                        original.resumeFileName
-                    } else {
-                        "${currentState.fullName.trim().replace(" ", "_")}_Resume.pdf"
-                    }
-                )
-
-                updateProfileUseCase(updatedProfile)
-                _uiState.update { it.copy(isSaving = false, isSuccess = true) }
-                delay(800)
+                val original = currentState.originalProfile
+                    ?: throw IllegalStateException("Profile is unavailable for editing")
+                val fullName = currentState.fullName.trim()
+                val bio = currentState.bio.trim()
+                val phone = currentState.phone.trim()
+                val linkedinUrl = currentState.linkedinUrl.trim()
+                val githubUrl = currentState.githubUrl.trim()
+                val portfolioUrl = currentState.portfolioUrl.trim()
+                val skills = currentState.skillsText.split(',').map(String::trim).filter(String::isNotEmpty).distinct()
+                val fields = buildMap {
+                    if (fullName != original.fullName) put("fullName", fullName)
+                    if (bio != original.bio) put("bio", bio)
+                    if (phone != original.phone) put("phone", phone)
+                    if (linkedinUrl != original.linkedinUrl) put("linkedinUrl", linkedinUrl)
+                    if (githubUrl != original.githubUrl) put("githubUrl", githubUrl)
+                    if (portfolioUrl != original.portfolioUrl) put("portfolioUrl", portfolioUrl)
+                    if (finalTargetRole != original.targetRole) put("targetRole", finalTargetRole)
+                }
+                val originalSkills = original.skills.toSet()
+                val updatedSkills = skills.toSet()
+                val skillChanges = buildMap {
+                    (updatedSkills - originalSkills).forEach { put(it, SkillMutation.ADD) }
+                    (originalSkills - updatedSkills).forEach { put(it, SkillMutation.REMOVE) }
+                }
+                val result = updateProfileUseCase(ProfilePatch(fields, skillChanges))
+                if (result == ProfileSaveResult.UNCHANGED) {
+                    _uiState.update { it.copy(isSaving = false, isSuccess = false) }
+                    onSuccess()
+                    return@launch
+                }
+                hasEditedInputs = false
+                _uiState.update { it.copy(isSaving = false, isSuccess = false) }
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

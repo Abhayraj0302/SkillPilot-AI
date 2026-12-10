@@ -2,7 +2,9 @@ package com.example.android.feature.profile.presentation.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.android.core.datastore.TokenManager
+import com.example.android.feature.profile.domain.model.CacheFreshness
+import com.example.android.feature.profile.domain.model.ProfileSyncStatus
+import com.example.android.feature.profile.domain.model.ProfilePatch
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import com.example.android.feature.profile.domain.usecase.UpdateProfileUseCase
@@ -13,39 +15,87 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val getProfileUseCase: GetProfileUseCase,
-    private val updateProfileUseCase: UpdateProfileUseCase,
-    private val tokenManager: TokenManager
+    private val updateProfileUseCase: UpdateProfileUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+    private var refreshInProgress = false
 
     init {
         observeProfile()
         loadProfile()
-        observeStoredUserDetails()
     }
 
     private fun observeProfile() {
         viewModelScope.launch {
-            getProfileUseCase.observeProfile().collect { studentProfile ->
-                if (studentProfile != null) {
+            getProfileUseCase.observeProfileSnapshot().collect { snapshot ->
+                if (snapshot == null) {
+                    val hadProfile = _uiState.value.profile != null
                     _uiState.update { currentState ->
                         currentState.copy(
-                            isLoading = false,
+                            isLoading = currentState.isLoading && !hadProfile,
+                            isRefreshing = false,
+                            isStale = false,
+                            isPendingSync = false,
+                            isSyncFailed = false,
                             errorMessage = null,
-                            profile = studentProfile
+                            refreshErrorMessage = null,
+                            profile = null
                         )
                     }
+                    return@collect
                 }
+
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        isLoading = false,
+                        isStale = snapshot.freshness == CacheFreshness.STALE,
+                        isPendingSync = snapshot.syncStatus == ProfileSyncStatus.PENDING,
+                        isSyncFailed = snapshot.syncStatus == ProfileSyncStatus.FAILED,
+                        errorMessage = null,
+                        profile = snapshot.profile
+                    )
+                }
+                if (snapshot.freshness == CacheFreshness.STALE) refreshProfile()
+            }
+        }
+    }
+
+    private fun refreshProfile(force: Boolean = false) {
+        if (refreshInProgress) return
+        refreshInProgress = true
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true, refreshErrorMessage = null) }
+            try {
+                getProfileUseCase.refreshProfile(force)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(refreshErrorMessage = "Could not refresh the saved profile.") }
+            } finally {
+                refreshInProgress = false
+                _uiState.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    fun retryRefresh() {
+        refreshProfile(force = true)
+    }
+
+
+    fun retryFailedSync() {
+        viewModelScope.launch {
+            try {
+                getProfileUseCase.retryFailedProfileSync()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(refreshErrorMessage = "Could not retry profile synchronization.") }
             }
         }
     }
@@ -63,6 +113,7 @@ class ProfileViewModel @Inject constructor(
                 _uiState.update { currentState ->
                     currentState.copy(
                         isLoading = false,
+                        errorMessage = null,
                         profile = studentProfile
                     )
                 }
@@ -81,51 +132,19 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun updateResume(fileName: String, fileUri: String? = null) {
-        val dateFormat = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-        val currentDateFormatted = "Uploaded ${dateFormat.format(Date())}"
-
         viewModelScope.launch {
-            val currentProfile = _uiState.value.profile ?: StudentProfile()
-            val updatedProfile = currentProfile.copy(
-                resumeFileName = fileName,
-                resumeUploadedDate = currentDateFormatted,
-                resumeUri = fileUri,
-                isResumeVerified = true
+            val currentProfile = _uiState.value.profile ?: return@launch
+            val patch = ProfilePatch(
+                fields = mapOf(
+                    "resumeFileName" to fileName,
+                    "resumeUri" to fileUri
+                )
             )
             try {
-                updateProfileUseCase(updatedProfile)
-            } catch (_: Exception) {}
-            _uiState.update { currentState ->
-                currentState.copy(profile = updatedProfile)
-            }
-        }
-    }
-
-    private fun observeStoredUserDetails() {
-        viewModelScope.launch {
-            tokenManager.userFullName.collect { storedName ->
-                if (!storedName.isNullOrBlank()) {
-                    _uiState.update { currentState ->
-                        val currentProfile = currentState.profile
-                        if (currentProfile != null) {
-                            val updatedProfile = currentProfile.copy(fullName = storedName)
-                            currentState.copy(profile = updatedProfile)
-                        } else currentState
-                    }
-                }
-            }
-        }
-
-        viewModelScope.launch {
-            tokenManager.userEmail.collect { storedEmail ->
-                if (!storedEmail.isNullOrBlank()) {
-                    _uiState.update { currentState ->
-                        val currentProfile = currentState.profile
-                        if (currentProfile != null) {
-                            currentState.copy(profile = currentProfile.copy(email = storedEmail))
-                        } else currentState
-                    }
-                }
+                updateProfileUseCase(patch)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _uiState.update { it.copy(errorMessage = "Could not save resume details: ${e.localizedMessage}") }
             }
         }
     }

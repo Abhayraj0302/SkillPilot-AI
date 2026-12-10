@@ -68,6 +68,7 @@ import com.example.android.core.ui.theme.ResumeTextMuted
 import com.example.android.core.ui.theme.ResumeTextSub
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.Spacing
+import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,7 +92,8 @@ fun EditProfileScreen(
         onCustomTargetRoleChanged = viewModel::onCustomTargetRoleChanged,
         onSaveClick = { viewModel.saveProfile(onNavigateBack) },
         onCancelClick = onNavigateBack,
-        onRetryClick = viewModel::loadProfile,
+        onRetryClick = viewModel::retryRefresh,
+        onRetrySync = viewModel::retryFailedSync,
         modifier = modifier
     )
 }
@@ -112,7 +114,8 @@ fun EditProfileScreenContent(
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onRetryClick: () -> Unit = {}
+    onRetryClick: () -> Unit = {},
+    onRetrySync: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -159,6 +162,17 @@ fun EditProfileScreenContent(
                 ErrorView(message = uiState.errorMessage ?: "", onRetry = onRetryClick)
                 Spacer(modifier = Modifier.height(16.dp))
             }
+            uiState.refreshErrorMessage?.let { message ->
+                ErrorView(message = message, onRetry = onRetryClick)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+            ProfileSyncStatusBanner(
+                isRefreshing = uiState.isRefreshing,
+                isStale = uiState.isStale,
+                isPendingSync = uiState.isPendingSync,
+                isSyncFailed = uiState.isSyncFailed,
+                onRetrySync = onRetrySync
+            )
 
             AnimatedContent(
                 targetState = uiState.isLoading,

@@ -186,7 +186,14 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         SettingsScreen()
     }
     composable(Routes.Privacy.route) {
-        PrivacyScreen()
+        PrivacyScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onAccountDeleted = {
+                navController.navigate(Routes.Login.route) {
+                    popUpTo(Routes.Dashboard.route) { inclusive = true }
+                }
+            }
+        )
     }
 }
 

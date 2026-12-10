@@ -14,7 +14,7 @@ sealed interface SessionEvent {
 @Singleton
 class SessionManager @Inject constructor() {
     private val _sessionEvents = MutableSharedFlow<SessionEvent>(
-        replay = 1,
+        replay = 0,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )

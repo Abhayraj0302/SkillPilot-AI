@@ -13,10 +13,12 @@ data class StudentProfile(
     val college: String = "",
     val branch: String = "",
     val semester: String = "",
+    val degree: String = "",
+    val graduationYear: String = "",
     val cgpa: String = "",
     val targetRole: String = "",
     val resumeFileName: String = "",
-    val resumeUploadedDate: String = "",
-    val isResumeVerified: Boolean = false,
-    val resumeUri: String? = null
+    val resumeUri: String? = null,
+    val etag: String? = null,
+    val lastPulledAt: Long? = null
 )

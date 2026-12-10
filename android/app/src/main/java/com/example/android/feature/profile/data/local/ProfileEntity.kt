@@ -9,7 +9,7 @@ import androidx.room.TypeConverters
 @TypeConverters(ProfileConverters::class)
 data class ProfileEntity(
     @PrimaryKey
-    val id: String = "1",
+    val id: String = "",
     val fullName: String = "",
     val email: String = "",
     val bio: String = "",
@@ -21,10 +21,12 @@ data class ProfileEntity(
     val college: String = "",
     val branch: String = "",
     @ColumnInfo(name = "yearOfStudy") val semester: String = "",
+    val degree: String = "",
+    val graduationYear: String = "",
     val cgpa: String = "",
     val targetRole: String = "",
     val resumeFileName: String = "",
-    val resumeUploadedDate: String = "",
-    val isResumeVerified: Boolean = false,
-    val resumeUri: String? = null
+    val resumeUri: String? = null,
+    val etag: String? = null,
+    val lastPulledAt: Long? = null
 )

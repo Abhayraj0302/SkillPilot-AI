@@ -72,6 +72,7 @@ import com.example.android.core.navigation.Routes
 import com.example.android.core.ui.components.EmptyState
 import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.InlineErrorNotice
+import com.example.android.core.ui.components.LoadingView
 import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.ProfileHeaderCard
 import com.example.android.core.ui.components.ProfileSkeleton
@@ -85,6 +86,7 @@ import com.example.android.core.ui.theme.Spacing
 import com.example.android.core.util.FeatureFlags
 import com.example.android.feature.auth.presentation.session.SessionViewModel
 import com.example.android.feature.profile.domain.model.StudentProfile
+import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
 @Composable
 fun ProfileScreen(
@@ -96,17 +98,23 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var isLoggingOut by remember { mutableStateOf(false) }
 
-    ProfileScreenContent(
-        uiState = uiState,
-        onNavigateToRoute = onNavigateToRoute,
-        onLogoutClick = { showLogoutDialog = true },
-        onRetryClick = viewModel::loadProfile,
-        onUploadResume = { fileName, fileUri ->
-            viewModel.updateResume(fileName, fileUri)
-        },
-        modifier = modifier
-    )
+    if (isLoggingOut) {
+        LoadingView(modifier = modifier.fillMaxSize())
+    } else {
+        ProfileScreenContent(
+            uiState = uiState,
+            onNavigateToRoute = onNavigateToRoute,
+            onLogoutClick = { showLogoutDialog = true },
+            onRetryClick = viewModel::retryRefresh,
+            onRetrySync = viewModel::retryFailedSync,
+            onUploadResume = { fileName, fileUri ->
+                viewModel.updateResume(fileName, fileUri)
+            },
+            modifier = modifier
+        )
+    }
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -127,6 +135,7 @@ fun ProfileScreen(
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
+                        isLoggingOut = true
                         sessionViewModel.logout(onSuccess = onLoggedOut)
                     }
                 ) {
@@ -154,6 +163,7 @@ fun ProfileScreenContent(
     onNavigateToRoute: (String) -> Unit = {},
     onLogoutClick: () -> Unit = {},
     onRetryClick: () -> Unit = {},
+    onRetrySync: () -> Unit = {},
     onUploadResume: (fileName: String, fileUri: String?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
@@ -268,6 +278,17 @@ fun ProfileScreenContent(
                                 InlineErrorNotice(message = message, onRetry = onRetryClick)
                                 Spacer(modifier = Modifier.height(16.dp))
                             }
+                            currentState.refreshErrorMessage?.let { message ->
+                                InlineErrorNotice(message = message, onRetry = onRetryClick)
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                            ProfileSyncStatusBanner(
+                                isRefreshing = currentState.isRefreshing,
+                                isStale = currentState.isStale,
+                                isPendingSync = currentState.isPendingSync,
+                                isSyncFailed = currentState.isSyncFailed,
+                                onRetrySync = onRetrySync
+                            )
 
                             // 1. Profile Header Hero Card
                             ProfileHeaderCard(
@@ -296,6 +317,13 @@ fun ProfileScreenContent(
                                     Spacer(modifier = Modifier.height(10.dp))
 
                                     ProfileInfoRow(
+                                        label = stringResource(R.string.degree_label),
+                                        value = profile.degree
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    ProfileInfoRow(
                                         label = stringResource(R.string.branch_label),
                                         value = profile.branch
                                     )
@@ -305,6 +333,13 @@ fun ProfileScreenContent(
                                     ProfileInfoRow(
                                         label = stringResource(R.string.semester_label),
                                         value = profile.semester
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    ProfileInfoRow(
+                                        label = stringResource(R.string.graduation_year_label),
+                                        value = profile.graduationYear
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -327,11 +362,7 @@ fun ProfileScreenContent(
                                     stringResource(R.string.no_resume_uploaded_title)
                                 },
                                 subtitle = if (hasUploadedResume) {
-                                    if (profile.resumeUploadedDate.isNotBlank()) {
-                                        "${profile.resumeUploadedDate} • Tap to view or update"
-                                    } else {
-                                        "Uploaded • Tap to view or update"
-                                    }
+                                    "Local file • Tap to view or update"
                                 } else {
                                     stringResource(R.string.no_resume_uploaded_subtitle)
                                 },
@@ -374,11 +405,7 @@ fun ProfileScreenContent(
                                 ProfileNavigationItem(
                                     title = stringResource(R.string.privacy_security_label),
                                     icon = Icons.Outlined.Lock,
-                                    onClick = {
-                                        if (FeatureFlags.ENABLE_STUB_SCREENS) {
-                                            onNavigateToRoute(Routes.Privacy.route)
-                                        }
-                                    }
+                                    onClick = { onNavigateToRoute(Routes.Privacy.route) }
                                 )
 
                                 ProfileNavigationItem(
@@ -649,8 +676,7 @@ fun ProfileScreenSuccessPreview() {
                     semester = "Semester 4",
                     cgpa = "8.8 / 10.0",
                     targetRole = "ML Engineer",
-                    resumeFileName = "Aarav_Sharma_Resume.pdf",
-                    resumeUploadedDate = "Uploaded Dec 4, 2026"
+                    resumeFileName = "Aarav_Sharma_Resume.pdf"
                 )
             )
         )
@@ -671,8 +697,7 @@ fun ProfileScreenNoResumePreview() {
                     semester = "Semester 4",
                     cgpa = "8.8 / 10.0",
                     targetRole = "ML Engineer",
-                    resumeFileName = "",
-                    resumeUploadedDate = ""
+                    resumeFileName = ""
                 )
             )
         )

@@ -1,11 +1,13 @@
 from hashlib import sha256
 from hmac import compare_digest
 
+import anyio
 from pymongo.errors import DuplicateKeyError
 
 from app.core.base_document import utc_now
 from app.core.exceptions import ApiException
 from app.core.events import (
+    ACCOUNT_DELETED,
     LOGIN_FAILED,
     LOGIN_SUCCESS,
     LOGOUT,
@@ -25,6 +27,7 @@ from app.core.security import (
 )
 from app.modules.identity import repository
 from app.modules.identity.models import RefreshToken, Role, User
+from app.modules.profile.models import Profile
 from app.modules.identity.schemas import (
     LoginRequest,
     RefreshRequest,
@@ -38,11 +41,14 @@ async def get_user_by_id(user_id: str) -> User | None:
     return await repository.get_user_by_id(user_id)
 
 
-def user_response(user: User) -> UserResponse:
+async def user_response(user: User) -> UserResponse:
+    profile = await repository.get_profile_by_user_id(user.id)
+    if profile is None:
+        raise ApiException(status_code=404, code="PROFILE_NOT_FOUND", message="Profile was not found")
     return UserResponse(
         id=str(user.id),
         email=user.email,
-        full_name=user.full_name,
+        full_name=profile.full_name,
         role=user.role,
         created_at=user.created_at,
     )
@@ -64,7 +70,7 @@ async def _issue_tokens(user: User) -> TokenResponse:
         access_token=access_token,
         refresh_token=refresh_token,
         expires_in=expires_in,
-        user=user_response(user),
+        user=await user_response(user),
     )
 
 
@@ -76,12 +82,12 @@ async def signup(request: SignupRequest) -> TokenResponse:
 
     user = User(
         email=email,
-        password_hash=hash_password(request.password),
-        full_name=request.full_name,
+        password_hash=await anyio.to_thread.run_sync(hash_password, request.password),
         role=Role.STUDENT,
     )
+    profile = Profile(id=user.id, full_name=request.full_name)
     try:
-        user = await repository.create_user(user)
+        user = await repository.create_user_with_profile(user, profile)
     except DuplicateKeyError as exc:
         raise ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered") from exc
     response = await _issue_tokens(user)
@@ -94,14 +100,14 @@ async def login(request: LoginRequest) -> TokenResponse:
     user = await repository.get_user_by_email(email)
     if user is None:
         candidate = request.password.encode("utf-8")[:72].decode("utf-8", errors="ignore")
-        verify_password(candidate, _DUMMY_PASSWORD_HASH)
+        await anyio.to_thread.run_sync(verify_password, candidate, _DUMMY_PASSWORD_HASH)
         await _record_login_failed(email)
         raise ApiException(
             status_code=401,
             code="INVALID_CREDENTIALS",
             message="Invalid email or password",
         )
-    if not verify_password(request.password, user.password_hash):
+    if not await anyio.to_thread.run_sync(verify_password, request.password, user.password_hash):
         await _record_login_failed(email, user_id=str(user.id))
         raise ApiException(
             status_code=401,
@@ -112,8 +118,7 @@ async def login(request: LoginRequest) -> TokenResponse:
         await _record_login_failed(email, user_id=str(user.id))
         raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
 
-    user.last_login_at = utc_now()
-    user = await repository.save_user(user)
+    await repository.update_last_login(user.id, utc_now())
     response = await _issue_tokens(user)
     await record_event(LOGIN_SUCCESS, user_id=str(user.id))
     return response
@@ -144,10 +149,19 @@ async def refresh(request: RefreshRequest) -> TokenResponse:
         raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
 
     if stored_token.revoked:
-        await record_event(REFRESH_REUSE_DETECTED, user_id=user_id)
-        if not _was_recently_revoked(stored_token):
+        if not _was_recently_rotated(stored_token):
+            await record_event(REFRESH_REUSE_DETECTED, user_id=user_id)
             await repository.revoke_all_for_user(user_id)
-        raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+            raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+
+        user = await repository.get_user_by_id(user_id)
+        if user is None:
+            raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+        if not user.is_active:
+            raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
+        response = await _issue_tokens(user)
+        await record_event(REFRESH, user_id=user_id)
+        return response
 
     user = await repository.get_user_by_id(user_id)
     if user is None:
@@ -155,24 +169,27 @@ async def refresh(request: RefreshRequest) -> TokenResponse:
     if not user.is_active:
         raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
 
-    if not await repository.revoke_refresh_token(stored_token):
+    if not await repository.revoke_refresh_token(stored_token, rotated=True):
         latest_token = await repository.get_refresh_token(jti)
-        if latest_token is None or not _was_recently_revoked(latest_token):
+        if latest_token is None or not _was_recently_rotated(latest_token):
             await repository.revoke_all_for_user(user_id)
-        await record_event(REFRESH_REUSE_DETECTED, user_id=user_id)
-        raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+            await record_event(REFRESH_REUSE_DETECTED, user_id=user_id)
+            raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
+        response = await _issue_tokens(user)
+        await record_event(REFRESH, user_id=user_id)
+        return response
 
     response = await _issue_tokens(user)
     await record_event(REFRESH, user_id=user_id)
     return response
 
 
-def _was_recently_revoked(token: RefreshToken) -> bool:
-    revoked_at = token.revoked_at
-    if revoked_at is None:
+def _was_recently_rotated(token: RefreshToken) -> bool:
+    rotated_at = token.rotated_at
+    if rotated_at is None:
         return False
-    age_seconds = (utc_now() - revoked_at).total_seconds()
-    return 0 <= age_seconds < 10
+    age_seconds = (utc_now() - rotated_at).total_seconds()
+    return 0 <= age_seconds < 30
 
 
 async def logout(user_id: str, refresh_token: str | None = None) -> None:
@@ -199,3 +216,10 @@ async def logout(user_id: str, refresh_token: str | None = None) -> None:
     if stored_token.revoked or not await repository.revoke_refresh_token(stored_token):
         raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token")
     await record_event(LOGOUT, user_id=user_id)
+
+
+async def delete_account(user: User) -> None:
+    user_id = str(user.id)
+    if not await repository.delete_account(user_id):
+        raise ApiException(status_code=404, code="ACCOUNT_NOT_FOUND", message="Account no longer exists")
+    await record_event(ACCOUNT_DELETED, user_id=user_id)

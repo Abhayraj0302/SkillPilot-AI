@@ -98,7 +98,7 @@ fun OpportunityDetailScreen(
         onMyApplicationsClick = {
             onNavigateToRoute(Routes.MyApplications.route)
         },
-        onRetryClick = { viewModel.loadDetail("opp_1") },
+        onRetryClick = { viewModel.loadDetail() },
         modifier = modifier
     )
 }

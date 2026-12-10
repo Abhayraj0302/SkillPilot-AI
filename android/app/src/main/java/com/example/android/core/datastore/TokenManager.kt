@@ -26,6 +26,7 @@ private val Context.tokenDataStore: DataStore<Preferences> by preferencesDataSto
 
 interface TokenManager {
     val cachedAccessToken: String?
+    val cachedUserId: String? get() = null
     val accessToken: Flow<String?>
     val refreshToken: Flow<String?>
     val userId: Flow<String?>
@@ -34,6 +35,10 @@ interface TokenManager {
     suspend fun hydrate() {}
     suspend fun saveTokens(accessToken: String, refreshToken: String)
     suspend fun saveUser(id: String, email: String, fullName: String)
+    suspend fun saveSession(accessToken: String, refreshToken: String, id: String, email: String, fullName: String) {
+        saveTokens(accessToken, refreshToken)
+        saveUser(id, email, fullName)
+    }
     suspend fun clearTokens()
 }
 
@@ -59,8 +64,9 @@ class TokenManagerImpl @Inject constructor(
     private var aeadInitialized = false
     private val aeadLock = Any()
 
-    private suspend fun getOrCreateAead(): Aead? {
+    private suspend fun getOrCreateAead(): Aead {
         if (aeadInitialized) return cachedAead
+            ?: throw IllegalStateException("Auth token encryption is unavailable")
         return withContext(Dispatchers.IO) {
             synchronized(aeadLock) {
                 if (!aeadInitialized) {
@@ -73,18 +79,22 @@ class TokenManagerImpl @Inject constructor(
                             .build()
                             .keysetHandle
                             .getPrimitive(Aead::class.java)
-                    } catch (_: Exception) {
-                        null
+                    } catch (error: Exception) {
+                        throw IllegalStateException("Could not initialize auth token encryption", error)
                     }
                     aeadInitialized = true
                 }
-                cachedAead
+                cachedAead ?: throw IllegalStateException("Auth token encryption is unavailable")
             }
         }
     }
 
     @Volatile
     override var cachedAccessToken: String? = null
+        private set
+
+    @Volatile
+    override var cachedUserId: String? = null
         private set
 
     @TargetApi(Build.VERSION_CODES.O)
@@ -105,18 +115,16 @@ class TokenManagerImpl @Inject constructor(
         }
     }
 
-    private fun encrypt(plainText: String, aeadInstance: Aead?): String {
-        val aead = aeadInstance ?: return plainText
+    private fun encrypt(plainText: String, aead: Aead): String {
         return try {
             val encryptedBytes = aead.encrypt(plainText.toByteArray(Charsets.UTF_8), null)
             safeEncodeBase64(encryptedBytes)
-        } catch (_: Exception) {
-            plainText
+        } catch (error: Exception) {
+            throw IllegalStateException("Could not encrypt auth token", error)
         }
     }
 
-    private fun decrypt(cipherTextBase64: String, aeadInstance: Aead?): String? {
-        val aead = aeadInstance ?: return cipherTextBase64
+    private fun decrypt(cipherTextBase64: String, aead: Aead): String? {
         return try {
             val decodedBytes = safeDecodeBase64(cipherTextBase64)
             val decryptedBytes = aead.decrypt(decodedBytes, null)
@@ -130,6 +138,7 @@ class TokenManagerImpl @Inject constructor(
         withContext(Dispatchers.IO) {
             val aeadInstance = getOrCreateAead()
             val preferences = dataStore.data.first()
+            cachedUserId = preferences[USER_ID_KEY]
             val rawAccessToken = preferences[ACCESS_TOKEN_KEY]
             if (rawAccessToken != null) {
                 val decrypted = decrypt(rawAccessToken, aeadInstance)
@@ -177,7 +186,7 @@ class TokenManagerImpl @Inject constructor(
     }
 
     override val userId: Flow<String?> = dataStore.data.map { preferences ->
-        preferences[USER_ID_KEY]
+        preferences[USER_ID_KEY].also { cachedUserId = it }
     }
 
     override val userEmail: Flow<String?> = dataStore.data.map { preferences ->
@@ -190,14 +199,36 @@ class TokenManagerImpl @Inject constructor(
 
     override suspend fun saveTokens(accessToken: String, refreshToken: String) {
         withContext(Dispatchers.IO) {
-            cachedAccessToken = accessToken
+            val aeadInstance = getOrCreateAead()
+            try {
+                val encryptedAccess = encrypt(accessToken, aeadInstance)
+                val encryptedRefresh = encrypt(refreshToken, aeadInstance)
+                dataStore.edit { preferences ->
+                    preferences[ACCESS_TOKEN_KEY] = encryptedAccess
+                    preferences[REFRESH_TOKEN_KEY] = encryptedRefresh
+                }
+                cachedAccessToken = accessToken
+            } catch (error: Exception) {
+                cachedAccessToken = null
+                throw error
+            }
+        }
+    }
+
+    override suspend fun saveSession(accessToken: String, refreshToken: String, id: String, email: String, fullName: String) {
+        withContext(Dispatchers.IO) {
             val aeadInstance = getOrCreateAead()
             val encryptedAccess = encrypt(accessToken, aeadInstance)
             val encryptedRefresh = encrypt(refreshToken, aeadInstance)
             dataStore.edit { preferences ->
                 preferences[ACCESS_TOKEN_KEY] = encryptedAccess
                 preferences[REFRESH_TOKEN_KEY] = encryptedRefresh
+                preferences[USER_ID_KEY] = id
+                preferences[USER_EMAIL_KEY] = email
+                preferences[USER_FULL_NAME_KEY] = fullName
             }
+            cachedAccessToken = accessToken
+            cachedUserId = id
         }
     }
 
@@ -208,12 +239,14 @@ class TokenManagerImpl @Inject constructor(
                 preferences[USER_EMAIL_KEY] = email
                 preferences[USER_FULL_NAME_KEY] = fullName
             }
+            cachedUserId = id
         }
     }
 
     override suspend fun clearTokens() {
         withContext(Dispatchers.IO) {
             cachedAccessToken = null
+            cachedUserId = null
             dataStore.edit { preferences ->
                 preferences.remove(ACCESS_TOKEN_KEY)
                 preferences.remove(REFRESH_TOKEN_KEY)

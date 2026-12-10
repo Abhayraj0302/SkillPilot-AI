@@ -63,7 +63,13 @@ async def refresh(request: RefreshRequest) -> ApiResponse[TokenResponse]:
 
 @router.get("/me", response_model=ApiResponse[UserResponse], responses=AUTH_ERROR_RESPONSES)
 async def get_me(current_user: User = Depends(get_current_user)) -> ApiResponse[UserResponse]:
-    return ApiResponse(data=service.user_response(current_user))
+    return ApiResponse(data=await service.user_response(current_user))
+
+
+@router.delete("/me", response_model=ApiResponse[dict[str, bool]], responses=AUTH_ERROR_RESPONSES)
+async def delete_account(current_user: User = Depends(get_current_user)) -> ApiResponse[dict[str, bool]]:
+    await service.delete_account(current_user)
+    return ApiResponse(data={"deleted": True})
 
 
 @router.post(

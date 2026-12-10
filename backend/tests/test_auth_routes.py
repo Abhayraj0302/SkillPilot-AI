@@ -8,6 +8,7 @@ from app.core.base_document import utc_now
 from app.core.rate_limit import rate_limiter
 from app.modules.identity import service
 from app.modules.identity.models import RefreshToken, User
+from app.modules.profile.models import Profile
 
 
 @pytest.fixture
@@ -16,6 +17,7 @@ def auth_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[TestClient]:
     users_by_email: dict[str, User] = {}
+    profiles_by_user_id: dict[str, Profile] = {}
     refresh_tokens_by_jti: dict[str, RefreshToken] = {}
 
     async def get_user_by_email(email: str) -> User | None:
@@ -24,13 +26,38 @@ def auth_client(
     async def get_user_by_id(user_id: str) -> User | None:
         return next((user for user in users_by_email.values() if str(user.id) == user_id), None)
 
-    async def create_user(user: User) -> User:
+    async def create_user_with_profile(user: User, profile: Profile) -> User:
         users_by_email[user.email] = user
+        profiles_by_user_id[str(profile.id)] = profile
         return user
 
-    async def save_user(user: User) -> User:
-        users_by_email[user.email] = user
-        return user
+    async def get_profile_by_user_id(user_id: object) -> Profile | None:
+        return profiles_by_user_id.get(str(user_id))
+
+    async def update_last_login(user_id: str, last_login_at: object) -> None:
+        user = next(user for user in users_by_email.values() if str(user.id) == str(user_id))
+        user.last_login_at = last_login_at
+
+    async def update_profile(
+        user_id: object,
+        set_values: dict[str, object],
+        skills_add: list[str],
+        skills_remove: list[str],
+    ) -> Profile | None:
+        profile = profiles_by_user_id.get(str(user_id))
+        if profile is None:
+            return None
+        updated_skills = [skill for skill in profile.skills if skill not in skills_remove]
+        for skill in skills_add:
+            if skill not in updated_skills:
+                updated_skills.append(skill)
+        if len(updated_skills) > 50:
+            return None
+        for field, value in set_values.items():
+            setattr(profile, field, value)
+        profile.skills = updated_skills
+        profile.updated_at = utc_now()
+        return profile
 
     async def save_refresh_token(token: RefreshToken) -> RefreshToken:
         refresh_tokens_by_jti[token.jti] = token
@@ -39,20 +66,33 @@ def auth_client(
     async def get_refresh_token(jti: str) -> RefreshToken | None:
         return refresh_tokens_by_jti.get(jti)
 
-    async def revoke_refresh_token(token: RefreshToken) -> bool:
+    async def revoke_refresh_token(token: RefreshToken, *, rotated: bool = False) -> bool:
         if token.revoked:
             return False
         token.revoked = True
         token.revoked_at = utc_now()
+        token.rotated_at = token.revoked_at if rotated else None
         return True
 
     async def revoke_all_for_user(user_id: str) -> None:
         for token in refresh_tokens_by_jti.values():
-            if token.user_id == user_id and not token.revoked:
+            if token.user_id == user_id:
                 token.revoked = True
                 token.revoked_at = utc_now()
+                token.rotated_at = None
 
-    for document in (User, RefreshToken):
+    async def delete_account(user_id: str) -> bool:
+        user = next((user for user in users_by_email.values() if str(user.id) == user_id), None)
+        if user is None:
+            return False
+        users_by_email.pop(user.email, None)
+        profiles_by_user_id.pop(user_id, None)
+        for jti, token in list(refresh_tokens_by_jti.items()):
+            if token.user_id == user_id:
+                refresh_tokens_by_jti.pop(jti, None)
+        return True
+
+    for document in (User, Profile, RefreshToken):
         monkeypatch.setattr(
             document,
             "get_settings",
@@ -60,12 +100,15 @@ def auth_client(
         )
     monkeypatch.setattr(service.repository, "get_user_by_email", get_user_by_email)
     monkeypatch.setattr(service.repository, "get_user_by_id", get_user_by_id)
-    monkeypatch.setattr(service.repository, "create_user", create_user)
-    monkeypatch.setattr(service.repository, "save_user", save_user)
+    monkeypatch.setattr(service.repository, "create_user_with_profile", create_user_with_profile)
+    monkeypatch.setattr(service.repository, "get_profile_by_user_id", get_profile_by_user_id)
+    monkeypatch.setattr(service.repository, "update_last_login", update_last_login)
+    monkeypatch.setattr(service.repository, "update_profile", update_profile)
     monkeypatch.setattr(service.repository, "save_refresh_token", save_refresh_token)
     monkeypatch.setattr(service.repository, "get_refresh_token", get_refresh_token)
     monkeypatch.setattr(service.repository, "revoke_refresh_token", revoke_refresh_token)
     monkeypatch.setattr(service.repository, "revoke_all_for_user", revoke_all_for_user)
+    monkeypatch.setattr(service.repository, "delete_account", delete_account, raising=False)
     monkeypatch.setattr(service, "record_event", _async_noop)
     rate_limiter.reset()
     try:
@@ -179,7 +222,9 @@ def test_auth_route_contract_lifecycle(auth_client: TestClient) -> None:
         "/api/v1/auth/refresh",
         json={"refresh_token": logged_in["refresh_token"]},
     )
-    assert_error_envelope(replayed, 401, "INVALID_TOKEN", "Invalid or expired token")
+    replayed_data = assert_success_envelope(replayed, 200)
+    assert set(replayed_data) == set(registered)
+    assert replayed_data["refresh_token"] != logged_in["refresh_token"]
 
     single_logout = auth_client.post(
         "/api/v1/auth/logout",
@@ -207,83 +252,145 @@ def test_auth_route_contract_lifecycle(auth_client: TestClient) -> None:
     assert_error_envelope(revoked_session, 401, "INVALID_TOKEN", "Invalid or expired token")
 
 
-def test_profile_routes_require_auth_and_round_trip_metadata(auth_client: TestClient) -> None:
+def test_delete_account_removes_authenticated_user_and_prevents_reuse(auth_client: TestClient) -> None:
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": "delete-me@example.com", "password": "StrongPass123", "full_name": "Delete Me"},
+    )
+    registered = assert_success_envelope(registration, 201)
+    headers = {"Authorization": f"Bearer {registered['access_token']}"}
+
+    deleted = auth_client.delete("/api/v1/auth/me", headers=headers)
+
+    assert assert_success_envelope(deleted, 200) == {"deleted": True}
+    assert_error_envelope(
+        auth_client.get("/api/v1/auth/me", headers=headers),
+        401,
+        "UNAUTHORIZED",
+        "User account was not found",
+    )
+    assert_error_envelope(
+        auth_client.post(
+            "/api/v1/auth/login",
+            json={"email": "delete-me@example.com", "password": "StrongPass123"},
+        ),
+        401,
+        "INVALID_CREDENTIALS",
+        "Invalid email or password",
+    )
+
+    revoked_session = auth_client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": registered["refresh_token"]},
+    )
+    assert_error_envelope(revoked_session, 401, "INVALID_TOKEN", "Invalid or expired token")
+
+
+def test_profile_api_uses_field_patches_and_content_etags(auth_client: TestClient) -> None:
     registration = auth_client.post(
         "/api/v1/auth/register",
         json={
-            "email": "profile-contract@example.com",
+            "email": "profile-v2@example.com",
             "password": "StrongPass123",
-            "full_name": "Profile Contract",
+            "full_name": "Profile V2",
         },
     )
     registered = assert_success_envelope(registration, 201)
     headers = {"Authorization": f"Bearer {registered['access_token']}"}
 
-    unauthorized = auth_client.get("/api/profile")
-    assert_error_envelope(unauthorized, 401, "UNAUTHORIZED", "Authentication required")
-
-    initial_profile = auth_client.get("/api/profile", headers=headers)
+    initial_profile = auth_client.get("/api/v1/profile", headers=headers)
     initial_data = assert_success_envelope(initial_profile, 200)
-    assert set(initial_data) == {"id", "fullName", "email", "metadata"}
-    assert initial_data["fullName"] == "Profile Contract"
-    assert initial_data["metadata"] == {
-        "bio": None,
-        "phone": None,
-        "linkedinUrl": None,
-        "githubUrl": None,
-        "portfolioUrl": None,
-        "skills": [],
-        "college": None,
-        "branch": None,
-        "yearOfStudy": None,
-        "cgpa": None,
-        "targetRole": None,
-        "resumeFileName": None,
-        "resumeUploadedDate": None,
-        "isResumeVerified": None,
-    }
+    assert "metadata" not in initial_data
+    assert "version" not in initial_data
+    assert initial_data["fullName"] == "Profile V2"
+    assert initial_data["bio"] is None
+    assert initial_data["skills"] == []
+    etag = initial_profile.headers["etag"]
+    assert etag.startswith('"') and etag.endswith('"')
+    assert len(etag.strip('"')) == 64
 
-    updated_profile = auth_client.patch(
-        "/api/profile",
-        headers=headers,
-        json={
-            "metadata": {
-                "college": "Indian Institute of Technology",
-                "branch": "Artificial Intelligence & ML",
-                "yearOfStudy": "Semester 4",
-                "isResumeVerified": False,
-                "bio": "Passionate AI/ML engineer building intelligent systems.",
-                "phone": "+91 9876543210",
-                "linkedinUrl": "https://linkedin.com/in/abhayraj",
-                "githubUrl": "https://github.com/abhayraj",
-                "portfolioUrl": "https://abhayraj.dev",
-                "skills": ["Python", "PyTorch", "Kotlin", "Jetpack Compose"],
-            }
-        },
+    not_modified = auth_client.get(
+        "/api/v1/profile",
+        headers={**headers, "If-None-Match": etag},
     )
-    updated_data = assert_success_envelope(updated_profile, 200)
-    assert updated_data["metadata"]["college"] == "Indian Institute of Technology"
-    assert updated_data["metadata"]["yearOfStudy"] == "Semester 4"
-    assert updated_data["metadata"]["isResumeVerified"] is False
-    assert updated_data["metadata"]["bio"] == "Passionate AI/ML engineer building intelligent systems."
-    assert updated_data["metadata"]["phone"] == "+91 9876543210"
-    assert updated_data["metadata"]["linkedinUrl"] == "https://linkedin.com/in/abhayraj"
-    assert updated_data["metadata"]["githubUrl"] == "https://github.com/abhayraj"
-    assert updated_data["metadata"]["portfolioUrl"] == "https://abhayraj.dev"
-    assert updated_data["metadata"]["skills"] == ["Python", "PyTorch", "Kotlin", "Jetpack Compose"]
+    assert not_modified.status_code == 304
+    assert not_modified.headers["etag"] == etag
 
-    partial_update = auth_client.patch(
+    updated = auth_client.patch(
         "/api/v1/profile",
         headers=headers,
-        json={"metadata": {"cgpa": "8.8 / 10.0", "targetRole": "ML Engineer"}},
+        json={
+            "set": {"bio": "Backend developer", "phone": None},
+            "skills": {"add": ["Python"], "remove": []},
+        },
     )
-    partial_data = assert_success_envelope(partial_update, 200)
-    assert partial_data["metadata"]["college"] == "Indian Institute of Technology"
-    assert partial_data["metadata"]["cgpa"] == "8.8 / 10.0"
-    assert partial_data["metadata"]["targetRole"] == "ML Engineer"
-    assert partial_data["metadata"]["isResumeVerified"] is False
-    assert partial_data["metadata"]["bio"] == "Passionate AI/ML engineer building intelligent systems."
-    assert partial_data["metadata"]["skills"] == ["Python", "PyTorch", "Kotlin", "Jetpack Compose"]
+    updated_data = assert_success_envelope(updated, 200)
+    assert updated_data["bio"] == "Backend developer"
+    assert updated_data["phone"] is None
+    assert updated_data["skills"] == ["Python"]
+    assert updated.headers["etag"] != etag
 
-    fetched_versioned_profile = auth_client.get("/api/v1/profile", headers=headers)
-    assert assert_success_envelope(fetched_versioned_profile, 200) == partial_data
+
+def test_profile_routes_require_auth_and_reject_legacy_path(auth_client: TestClient) -> None:
+    unauthorized = auth_client.get("/api/v1/profile")
+    assert_error_envelope(unauthorized, 401, "UNAUTHORIZED", "Authentication required")
+    assert auth_client.get("/api/profile").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"set": {"unknownField": "value"}},
+        {"set": {"email": "changed@example.com"}},
+        {"set": {"resumeFileName": "resume.pdf"}},
+        {"set": {"isResumeVerified": False}},
+        {"set": {"bio": "x" * 2001}},
+        {"set": {"linkedinUrl": "not-a-url"}},
+        {"set": {"fullName": None}},
+        {"set": {"fullName": "   "}},
+        {"skills": {"add": [f"skill-{index}" for index in range(51)]}},
+    ],
+)
+def test_profile_patch_rejects_unknown_or_invalid_fields(
+    auth_client: TestClient,
+    payload: dict[str, object],
+) -> None:
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": "profile-validation@example.com", "password": "StrongPass123", "full_name": "Profile"},
+    )
+    registered = assert_success_envelope(registration, 201)
+
+    response = auth_client.patch(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {registered['access_token']}"},
+        json=payload,
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"]
+
+
+def test_profile_skills_limit_rejects_overflow_without_partial_update(auth_client: TestClient) -> None:
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": "profile-skills@example.com", "password": "StrongPass123", "full_name": "Profile"},
+    )
+    registered = assert_success_envelope(registration, 201)
+    headers = {"Authorization": f"Bearer {registered['access_token']}"}
+    first_update = auth_client.patch(
+        "/api/v1/profile",
+        headers=headers,
+        json={"skills": {"add": [f"skill-{index}" for index in range(50)]}},
+    )
+    assert first_update.status_code == 200
+
+    overflow = auth_client.patch(
+        "/api/v1/profile",
+        headers=headers,
+        json={"set": {"bio": "must not be applied"}, "skills": {"add": ["skill-50"]}},
+    )
+    assert overflow.status_code == 422
+    profile = assert_success_envelope(auth_client.get("/api/v1/profile", headers=headers), 200)
+    assert len(profile["skills"]) == 50
+    assert profile["bio"] is None
