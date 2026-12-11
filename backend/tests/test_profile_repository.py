@@ -31,7 +31,7 @@ def configure_session(monkeypatch: pytest.MonkeyPatch) -> tuple[object, object]:
 
 
 @pytest.mark.asyncio
-async def test_create_user_with_profile_inserts_both_in_one_transaction(
+async def test_create_user_with_profile_and_refresh_token_share_transaction(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user_id = PydanticObjectId()
@@ -41,8 +41,15 @@ async def test_create_user_with_profile_inserts_both_in_one_transaction(
         password_hash="hashed-password",
     )
     profile = Profile.model_construct(id=user.id, full_name="Student User")
+    refresh_token = RefreshToken.model_construct(
+        user_id=str(user.id),
+        jti="refresh-jti",
+        token_hash="hashed-token",
+        expires_at=datetime.now(timezone.utc),
+    )
     user_insert = AsyncMock()
     profile_insert = AsyncMock()
+    token_insert = AsyncMock()
     client, session = configure_session(monkeypatch)
 
     async def insert_user(document: User, *, session: object) -> User:
@@ -53,16 +60,22 @@ async def test_create_user_with_profile_inserts_both_in_one_transaction(
         await profile_insert(document, session=session)
         return document
 
+    async def insert_refresh_token(document: RefreshToken, *, session: object) -> RefreshToken:
+        await token_insert(document, session=session)
+        return document
+
     monkeypatch.setattr(User, "insert", insert_user)
     monkeypatch.setattr(Profile, "insert", insert_profile)
+    monkeypatch.setattr(RefreshToken, "insert", insert_refresh_token)
 
-    result = await repository.create_user_with_profile(user, profile)
+    result = await repository.create_user_with_profile(user, profile, refresh_token)
 
     assert result is user
     client.start_session.assert_awaited_once()
     session.start_transaction.assert_called_once()
     assert user_insert.await_args.kwargs["session"] is session
     assert profile_insert.await_args.kwargs["session"] is session
+    assert token_insert.await_args.kwargs["session"] is session
 
 
 @pytest.mark.asyncio

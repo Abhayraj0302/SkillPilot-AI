@@ -2,6 +2,7 @@ from hashlib import sha256
 from hmac import compare_digest
 
 import anyio
+from beanie import PydanticObjectId
 from pymongo.errors import DuplicateKeyError
 
 from app.core.base_document import utc_now
@@ -45,6 +46,10 @@ async def user_response(user: User) -> UserResponse:
     profile = await repository.get_profile_by_user_id(user.id)
     if profile is None:
         raise ApiException(status_code=404, code="PROFILE_NOT_FOUND", message="Profile was not found")
+    return _user_response_for_profile(user, profile)
+
+
+def _user_response_for_profile(user: User, profile: Profile) -> UserResponse:
     return UserResponse(
         id=str(user.id),
         email=user.email,
@@ -54,43 +59,76 @@ async def user_response(user: User) -> UserResponse:
     )
 
 
-async def _issue_tokens(user: User) -> TokenResponse:
+def _build_token_response(user: User, profile: Profile) -> tuple[TokenResponse, RefreshToken]:
     user_id = str(user.id)
     access_token, expires_in = create_access_token(user_id, user.role.value)
     refresh_token, jti, expires_at = create_refresh_token(user_id)
-    await repository.save_refresh_token(
-        RefreshToken(
-            user_id=user_id,
-            jti=jti,
-            token_hash=hash_token(refresh_token),
-            expires_at=expires_at,
-        )
+    stored_refresh_token = RefreshToken(
+        user_id=user_id,
+        jti=jti,
+        token_hash=hash_token(refresh_token),
+        expires_at=expires_at,
     )
-    return TokenResponse(
+    response = TokenResponse(
         access_token=access_token,
         refresh_token=refresh_token,
         expires_in=expires_in,
-        user=await user_response(user),
+        user=_user_response_for_profile(user, profile),
     )
+    return response, stored_refresh_token
+
+
+async def _issue_tokens(user: User, profile: Profile | None = None) -> TokenResponse:
+    if profile is None:
+        profile = await repository.get_profile_by_user_id(user.id)
+    if profile is None:
+        raise ApiException(status_code=404, code="PROFILE_NOT_FOUND", message="Profile was not found")
+
+    response, stored_refresh_token = _build_token_response(user, profile)
+    await repository.save_refresh_token(stored_refresh_token)
+    return response
+
+
+async def _complete_existing_signup(user: User, request: SignupRequest) -> TokenResponse:
+    if not await anyio.to_thread.run_sync(verify_password, request.password, user.password_hash):
+        raise ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered")
+    if not user.is_active:
+        raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
+
+    profile = await repository.get_profile_by_user_id(user.id)
+    if profile is None:
+        profile = await repository.create_profile_if_missing(
+            Profile(id=user.id, full_name=request.full_name)
+        )
+
+    await repository.update_last_login(user.id, utc_now())
+    response = await _issue_tokens(user, profile)
+    await record_event(LOGIN_SUCCESS, user_id=str(user.id))
+    return response
 
 
 async def signup(request: SignupRequest) -> TokenResponse:
     email = str(request.email).strip().lower()
-    if await repository.get_user_by_email(email) is not None:
-        # This conflict response intentionally reveals that the email is registered.
-        raise ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered")
+    existing_user = await repository.get_user_by_email(email)
+    if existing_user is not None:
+        return await _complete_existing_signup(existing_user, request)
 
     user = User(
+        id=PydanticObjectId(),
         email=email,
         password_hash=await anyio.to_thread.run_sync(hash_password, request.password),
         role=Role.STUDENT,
     )
     profile = Profile(id=user.id, full_name=request.full_name)
+    response, stored_refresh_token = _build_token_response(user, profile)
     try:
-        user = await repository.create_user_with_profile(user, profile)
-    except DuplicateKeyError as exc:
-        raise ApiException(status_code=409, code="EMAIL_EXISTS", message="Email is already registered") from exc
-    response = await _issue_tokens(user)
+        await repository.create_user_with_profile(user, profile, stored_refresh_token)
+    except DuplicateKeyError:
+        existing_user = await repository.get_user_by_email(email)
+        if existing_user is None:
+            raise
+        return await _complete_existing_signup(existing_user, request)
+
     await record_event(REGISTER, user_id=str(user.id))
     return response
 

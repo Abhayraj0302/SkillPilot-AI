@@ -26,9 +26,15 @@ def auth_client(
     async def get_user_by_id(user_id: str) -> User | None:
         return next((user for user in users_by_email.values() if str(user.id) == user_id), None)
 
-    async def create_user_with_profile(user: User, profile: Profile) -> User:
+    async def create_user_with_profile(
+        user: User,
+        profile: Profile,
+        refresh_token: RefreshToken | None = None,
+    ) -> User:
         users_by_email[user.email] = user
         profiles_by_user_id[str(profile.id)] = profile
+        if refresh_token is not None:
+            refresh_tokens_by_jti[refresh_token.jti] = refresh_token
         return user
 
     async def get_profile_by_user_id(user_id: object) -> Profile | None:
@@ -161,11 +167,23 @@ def test_auth_route_contract_lifecycle(auth_client: TestClient) -> None:
     assert set(registered["user"]) == {"id", "email", "full_name", "role", "created_at"}
     assert registered["user"]["email"] == email
 
-    duplicate = auth_client.post(
+    retried_registration = auth_client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": "Route Contract"},
     )
-    assert_error_envelope(duplicate, 409, "EMAIL_EXISTS", "Email is already registered")
+    retried = assert_success_envelope(retried_registration, 201)
+    assert retried["user"]["id"] == registered["user"]["id"]
+
+    duplicate_with_wrong_password = auth_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "WrongPass123", "full_name": "Route Contract"},
+    )
+    assert_error_envelope(
+        duplicate_with_wrong_password,
+        409,
+        "EMAIL_EXISTS",
+        "Email is already registered",
+    )
 
     weak_password = auth_client.post(
         "/api/v1/auth/register",

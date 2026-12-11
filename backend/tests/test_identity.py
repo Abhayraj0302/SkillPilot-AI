@@ -82,6 +82,11 @@ def test_user_model_does_not_store_profile_fields_or_update_history() -> None:
     }.intersection(User.model_fields)
 
 
+@pytest.mark.asyncio
+async def test_get_user_by_id_returns_none_for_invalid_object_id() -> None:
+    assert await service.repository.get_user_by_id("None") is None
+
+
 def build_refresh_token(**values: object) -> RefreshToken:
     now = datetime.now(timezone.utc)
     values.setdefault("id", PydanticObjectId())
@@ -167,7 +172,7 @@ def test_signup_emoji_password_returns_field_validation_error(client: TestClient
 
 @pytest.mark.asyncio
 async def test_signup_persists_user_and_hashed_refresh_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    created_accounts: list[tuple[User, Profile]] = []
+    created_accounts: list[tuple[User, Profile, RefreshToken]] = []
     saved_tokens: list[RefreshToken] = []
     main_thread_id = get_ident()
     hash_thread_ids: list[int] = []
@@ -176,26 +181,22 @@ async def test_signup_persists_user_and_hashed_refresh_token(monkeypatch: pytest
         hash_thread_ids.append(get_ident())
         return hash_password(password)
 
-    monkeypatch.setattr(service, "User", build_user)
     monkeypatch.setattr(service, "hash_password", hash_on_worker)
     monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=None))
 
-    async def create_user_with_profile(user: User, profile: Profile) -> User:
-        created_accounts.append((user, profile))
+    async def create_user_with_profile(
+        user: User,
+        profile: Profile,
+        refresh_token: RefreshToken,
+    ) -> User:
+        created_accounts.append((user, profile, refresh_token))
+        saved_tokens.append(refresh_token)
         return user
 
     monkeypatch.setattr(service.repository, "create_user_with_profile", create_user_with_profile)
-    monkeypatch.setattr(
-        service.repository,
-        "get_profile_by_user_id",
-        AsyncMock(side_effect=lambda user_id: created_accounts[0][1]),
-    )
-    monkeypatch.setattr(
-        service.repository,
-        "save_refresh_token",
-        AsyncMock(side_effect=lambda token: saved_tokens.append(token) or token),
-    )
+    get_profile = AsyncMock()
+    monkeypatch.setattr(service.repository, "get_profile_by_user_id", get_profile)
 
     response = await service.signup(
         SignupRequest(
@@ -206,31 +207,72 @@ async def test_signup_persists_user_and_hashed_refresh_token(monkeypatch: pytest
     )
 
     assert len(created_accounts) == 1
-    user, profile = created_accounts[0]
+    user, profile, refresh_token = created_accounts[0]
     assert user.email == "student@example.com"
+    assert user.id is not None
     assert profile.id == user.id
     assert profile.full_name == "Student User"
     assert verify_password("StudentPass123", user.password_hash)
     assert response.user.email == "student@example.com"
     assert response.user.full_name == "Student User"
-    assert decode_token(response.access_token, "access")["role"] == "student"
+    access_payload = decode_token(response.access_token, "access")
+    assert access_payload["role"] == "student"
+    assert access_payload["sub"] == str(user.id)
     assert len(hash_thread_ids) == 1
     assert hash_thread_ids[0] != main_thread_id
     assert len(saved_tokens) == 1
-    assert saved_tokens[0].token_hash == hash_token(response.refresh_token)
+    assert refresh_token.token_hash == hash_token(response.refresh_token)
+    get_profile.assert_not_awaited()
 
 
 @pytest.mark.asyncio
 async def test_signup_handles_duplicate_email_race(monkeypatch: pytest.MonkeyPatch) -> None:
+    existing_user = make_user()
     monkeypatch.setattr(service, "User", build_user)
-    monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        service.repository,
+        "get_user_by_email",
+        AsyncMock(side_effect=[None, existing_user]),
+    )
     monkeypatch.setattr(
         service.repository,
         "create_user_with_profile",
         AsyncMock(side_effect=DuplicateKeyError("duplicate email")),
     )
+    monkeypatch.setattr(
+        service.repository,
+        "get_profile_by_user_id",
+        AsyncMock(return_value=build_profile(existing_user.id)),
+    )
+    monkeypatch.setattr(service.repository, "update_last_login", AsyncMock())
+    monkeypatch.setattr(service.repository, "save_refresh_token", AsyncMock())
+    monkeypatch.setattr(service, "RefreshToken", build_refresh_token)
+    monkeypatch.setattr(service, "record_event", AsyncMock())
 
-    with pytest.raises(ApiException) as error:
+    response = await service.signup(
+        SignupRequest(
+            email="student@example.com",
+            password="StudentPass123",
+            full_name="Student User",
+        )
+    )
+
+    assert response.user.id == str(existing_user.id)
+
+
+@pytest.mark.asyncio
+async def test_signup_does_not_misreport_non_email_duplicate_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service, "User", build_user)
+    monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        service.repository,
+        "create_user_with_profile",
+        AsyncMock(side_effect=DuplicateKeyError("duplicate token id")),
+    )
+
+    with pytest.raises(DuplicateKeyError):
         await service.signup(
             SignupRequest(
                 email="student@example.com",
@@ -239,12 +281,9 @@ async def test_signup_handles_duplicate_email_race(monkeypatch: pytest.MonkeyPat
             )
         )
 
-    assert error.value.status_code == 409
-    assert error.value.code == "EMAIL_EXISTS"
-
 
 @pytest.mark.asyncio
-async def test_signup_rejects_existing_email(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_signup_rejects_existing_email_with_wrong_password(monkeypatch: pytest.MonkeyPatch) -> None:
     existing_user = make_user()
     create_user_with_profile = AsyncMock()
     monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=existing_user))
@@ -254,7 +293,7 @@ async def test_signup_rejects_existing_email(monkeypatch: pytest.MonkeyPatch) ->
         await service.signup(
             SignupRequest(
                 email="student@example.com",
-                password="StudentPass123",
+                password="WrongPass123",
                 full_name="Student User",
             )
         )
@@ -262,6 +301,72 @@ async def test_signup_rejects_existing_email(monkeypatch: pytest.MonkeyPatch) ->
     assert error.value.status_code == 409
     assert error.value.code == "EMAIL_EXISTS"
     create_user_with_profile.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_signup_retry_with_existing_credentials_issues_tokens(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = make_user()
+    profile = build_profile(user.id)
+    saved_tokens: list[RefreshToken] = []
+    update_last_login = AsyncMock()
+    record_event = AsyncMock()
+    monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=user))
+    monkeypatch.setattr(service.repository, "get_profile_by_user_id", AsyncMock(return_value=profile))
+    monkeypatch.setattr(service.repository, "update_last_login", update_last_login)
+    monkeypatch.setattr(service.repository, "create_user_with_profile", AsyncMock())
+    monkeypatch.setattr(
+        service.repository,
+        "save_refresh_token",
+        AsyncMock(side_effect=lambda token: saved_tokens.append(token) or token),
+    )
+    monkeypatch.setattr(service, "record_event", record_event)
+
+    response = await service.signup(
+        SignupRequest(
+            email="student@example.com",
+            password="StudentPass123",
+            full_name="A Different Name",
+        )
+    )
+
+    assert response.user.id == str(user.id)
+    assert response.user.full_name == profile.full_name
+    assert len(saved_tokens) == 1
+    assert saved_tokens[0].token_hash == hash_token(response.refresh_token)
+    update_last_login.assert_awaited_once()
+    record_event.assert_awaited_once_with(service.LOGIN_SUCCESS, user_id=str(user.id))
+
+
+@pytest.mark.asyncio
+async def test_signup_retry_repairs_missing_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = make_user()
+    created_profiles: list[Profile] = []
+    monkeypatch.setattr(service.repository, "get_user_by_email", AsyncMock(return_value=user))
+    monkeypatch.setattr(service.repository, "get_profile_by_user_id", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        service.repository,
+        "create_profile_if_missing",
+        AsyncMock(side_effect=lambda profile: created_profiles.append(profile) or profile),
+    )
+    monkeypatch.setattr(service.repository, "update_last_login", AsyncMock())
+    monkeypatch.setattr(service.repository, "save_refresh_token", AsyncMock())
+    monkeypatch.setattr(service, "record_event", AsyncMock())
+
+    response = await service.signup(
+        SignupRequest(
+            email="student@example.com",
+            password="StudentPass123",
+            full_name="Recovered Profile",
+        )
+    )
+
+    assert response.user.full_name == "Recovered Profile"
+    assert len(created_profiles) == 1
+    assert created_profiles[0].id == user.id
 
 
 @pytest.mark.asyncio

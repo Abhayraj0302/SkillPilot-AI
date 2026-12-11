@@ -1,7 +1,9 @@
 from datetime import datetime
 
 from beanie import PydanticObjectId
+from bson.errors import InvalidId
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
 from app.core import database
 from app.core.base_document import utc_now
@@ -16,12 +18,16 @@ async def get_user_by_email(email: str) -> User | None:
 async def get_user_by_id(user_id: str) -> User | None:
     try:
         object_id = PydanticObjectId(user_id)
-    except (TypeError, ValueError):
+    except (InvalidId, TypeError, ValueError):
         return None
     return await User.get(object_id)
 
 
-async def create_user_with_profile(user: User, profile: Profile) -> User:
+async def create_user_with_profile(
+    user: User,
+    profile: Profile,
+    refresh_token: RefreshToken | None = None,
+) -> User:
     if database.client is None:
         raise RuntimeError("MongoDB client is not initialized")
 
@@ -29,11 +35,23 @@ async def create_user_with_profile(user: User, profile: Profile) -> User:
         async with session.start_transaction():
             await user.insert(session=session)
             await profile.insert(session=session)
+            if refresh_token is not None:
+                await refresh_token.insert(session=session)
     return user
 
 
 async def get_profile_by_user_id(user_id: PydanticObjectId) -> Profile | None:
     return await Profile.get(user_id)
+
+
+async def create_profile_if_missing(profile: Profile) -> Profile:
+    try:
+        return await profile.insert()
+    except DuplicateKeyError:
+        existing_profile = await Profile.get(profile.id)
+        if existing_profile is None:
+            raise
+        return existing_profile
 
 
 async def update_last_login(user_id: PydanticObjectId, last_login_at: datetime) -> None:
