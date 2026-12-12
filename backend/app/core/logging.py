@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.core.events import bind_request_context, reset_request_context
+from app.core.rate_limit import resolve_client_ip
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _LOG_FIELDS = ("request_id", "method", "path", "status_code", "duration_ms")
@@ -92,7 +93,8 @@ class RequestLoggingMiddleware:
             else str(uuid4())
         )
         client = scope.get("client")
-        ip = client[0] if client else None
+        forwarded_for = headers.get(b"x-forwarded-for", b"").decode("latin-1")
+        ip = resolve_client_ip(client[0], forwarded_for) if client else None
         user_agent = headers.get(b"user-agent", b"").decode("latin-1") or None
         scope.setdefault("state", {})["request_id"] = request_id
         context_token = bind_request_context(request_id=request_id, ip=ip, user_agent=user_agent)

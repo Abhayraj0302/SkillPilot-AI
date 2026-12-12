@@ -16,12 +16,9 @@ client: Optional[AsyncIOMotorClient] = None
 database: Optional[AsyncIOMotorDatabase] = None
 
 
-async def init_db() -> None:
-    global client, database
-
-    uri = settings.MONGODB_URI
+def mongo_client_options(uri: str) -> dict[str, object]:
     parsed_uri = urlsplit(uri)
-    client_options = {
+    client_options: dict[str, object] = {
         "tz_aware": True,
         "minPoolSize": settings.MONGO_MIN_POOL_SIZE,
         "maxPoolSize": settings.MONGO_MAX_POOL_SIZE,
@@ -36,11 +33,21 @@ async def init_db() -> None:
         hostname is not None and hostname.lower().endswith(".mongodb.net")
     ):
         client_options["tlsCAFile"] = certifi.where()
+    return client_options
 
+
+def _supports_transactions(hello: dict[str, object]) -> bool:
+    return bool(hello.get("setName")) or hello.get("msg") == "isdbgrid"
+
+
+async def init_db() -> None:
+    global client, database
+
+    uri = settings.MONGODB_URI
     mongo_client = None
     try:
-        mongo_client = AsyncIOMotorClient(uri, **client_options)
-        await mongo_client.admin.command("ping")
+        mongo_client = AsyncIOMotorClient(uri, **mongo_client_options(uri))
+        hello = await mongo_client.admin.command("hello")
     except Exception as exc:
         if mongo_client is not None:
             mongo_client.close()
@@ -50,6 +57,13 @@ async def init_db() -> None:
             f"MongoDB ping failed ({type(exc).__name__}); check the connection URI, "
             "Atlas IP allow-list, DNS, TLS, and credentials."
         ) from None
+
+    if not _supports_transactions(hello):
+        mongo_client.close()
+        raise RuntimeError(
+            "MongoDB must be a replica set or sharded cluster because registration and account "
+            "deletion use transactions; run a local server as a single-node replica set."
+        )
 
     client = mongo_client
     database = client[settings.DB_NAME]

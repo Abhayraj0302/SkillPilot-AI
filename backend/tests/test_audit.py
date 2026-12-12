@@ -8,9 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.audit import AuditEvent, record_audit
+from app.core import events, rate_limit
+from app.core.config import settings
 from app.core.events import LOGIN_FAILED, REGISTER, bind_request_context, record_event, reset_request_context
 from app.core.exceptions import ApiException
-from app.core.logging import JsonFormatter
+from app.core.logging import JsonFormatter, RequestLoggingMiddleware
 from app.modules.identity import service
 from app.modules.identity.schemas import LoginRequest
 
@@ -171,3 +173,36 @@ def test_json_formatter_emits_only_request_log_fields() -> None:
     assert entry["status_code"] == 401
     assert "password" not in entry
     assert "should-not-be-formatted" not in formatted
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("peer_ip", "expected_ip"),
+    [("10.1.0.2", "203.0.113.9"), ("198.51.100.10", "198.51.100.10")],
+)
+async def test_request_audit_ip_honours_trusted_proxies(
+    monkeypatch: pytest.MonkeyPatch,
+    peer_ip: str,
+    expected_ip: str,
+) -> None:
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_IPS", ["10.0.0.0/8"])
+    rate_limit._trusted_proxy_networks.cache_clear()
+    captured: dict[str, str | None] = {}
+
+    async def app(scope: dict, receive: object, send: object) -> None:
+        captured.update(events._request_context.get() or {})
+
+    await RequestLoggingMiddleware(app)(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/health",
+            "headers": [(b"x-forwarded-for", b"203.0.113.9, 10.1.0.1")],
+            "client": (peer_ip, 1234),
+        },
+        AsyncMock(),
+        AsyncMock(),
+    )
+
+    rate_limit._trusted_proxy_networks.cache_clear()
+    assert captured["ip"] == expected_ip

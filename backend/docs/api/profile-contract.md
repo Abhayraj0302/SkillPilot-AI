@@ -22,7 +22,7 @@ All profile routes require `Authorization: Bearer <access_token>`. The profile d
 }
 ```
 
-Only keys present in `set` are changed; `null` clears nullable values. `fullName` cannot be null or blank. Unknown and server-owned fields are rejected with `422` details identifying the invalid fields. Text fields have explicit length limits, URL fields must be valid HTTP(S) URLs, and the final skills list is capped at 50 items. A patch is applied atomically to the profile document; skill additions/removals use set semantics.
+Only keys present in `set` are changed; `null` clears nullable values. `fullName` cannot be null or blank. Unknown and server-owned fields are rejected with `422` details identifying the invalid fields. Text fields have explicit length limits, URL fields must be valid HTTP(S) URLs, and the final skills list is capped at 50 items. A patch is applied atomically to the profile document. Skills keep their order: removals are dropped, then additions not already present are appended in request order, without duplicates.
 
 The profile response includes `id`, `email`, `fullName`, `bio`, `phone`, `linkedinUrl`, `githubUrl`, `portfolioUrl`, `skills`, `college`, `branch`, `yearOfStudy`, `degree`, `graduationYear`, `cgpa`, `targetRole`, and `updatedAt`. Resume upload and verification fields are intentionally not part of this contract. `/api/profile` is not mounted; the only profile API path is under `/api/v1`.
 
@@ -33,19 +33,19 @@ The migration command is batched and idempotent. It copies legacy `users.full_na
 Take a database backup and review the target database before running the migration. Start with a dry run:
 
 ```sh
-python scripts/migrate_profiles.py --dry-run
+python -m scripts.migrate_profiles --dry-run
 ```
 
 Apply the profile copy only after reviewing the dry-run report:
 
 ```sh
-python scripts/migrate_profiles.py
+python -m scripts.migrate_profiles
 ```
 
 Removing `metadata`, `full_name`, `profile_version`, and `profile_update_operations` from user documents is a separate, explicit action. Only after the profile copy and count verification succeed, and after the owner has confirmed the backup, run:
 
 ```sh
-python scripts/migrate_profiles.py --contract
+python -m scripts.migrate_profiles --contract
 ```
 
 `--dry-run --contract` reports the cleanup plan but does not write or remove data. The migration command must be pointed only at the intended local/test database during development; do not run it against a non-local database without the required owner approval and backup.

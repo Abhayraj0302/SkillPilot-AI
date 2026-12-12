@@ -10,6 +10,7 @@ from pymongo import UpdateOne
 
 from app.core.base_document import utc_now
 from app.core.config import settings
+from app.core.database import mongo_client_options
 from app.modules.profile.models import ProfileSkill
 from app.modules.profile.schemas import ProfileSet
 
@@ -157,7 +158,7 @@ async def migrate_profiles(
 
 
 async def _run(args: argparse.Namespace) -> None:
-    client = AsyncIOMotorClient(settings.MONGODB_URI)
+    client = AsyncIOMotorClient(settings.MONGODB_URI, **mongo_client_options(settings.MONGODB_URI))
     try:
         result = await migrate_profiles(
             client[settings.DB_NAME],

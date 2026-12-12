@@ -143,6 +143,10 @@ async def close_rate_limiter() -> None:
 
 def _client_ip(request: Request) -> str:
     peer_ip = request.client.host if request.client is not None else "unknown"
+    return resolve_client_ip(peer_ip, request.headers.get("x-forwarded-for", ""))
+
+
+def resolve_client_ip(peer_ip: str, forwarded_for: str) -> str:
     try:
         peer = ipaddress.ip_address(peer_ip)
     except ValueError:
@@ -152,7 +156,6 @@ def _client_ip(request: Request) -> str:
     if not any(peer in network for network in trusted_networks):
         return str(peer)
 
-    forwarded_for = request.headers.get("x-forwarded-for", "")
     forwarded_ips = [value.strip() for value in forwarded_for.split(",") if value.strip()]
     for candidate in reversed(forwarded_ips):
         try:

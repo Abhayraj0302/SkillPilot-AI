@@ -123,8 +123,9 @@ async def test_profile_update_uses_literal_pipeline_and_never_touches_user_colle
     assert query["_id"] == user_id
     assert set_values["bio"] == {"$literal": "$secret"}
     assert set_values["phone"] == {"$literal": None}
-    assert set_values["skills"]["$setUnion"][0]["$setDifference"][1] == {"$literal": ["Java"]}
-    assert set_values["skills"]["$setUnion"][1] == {"$literal": ["$injected-skill"]}
+    kept_skills, added_skills = set_values["skills"]["$concatArrays"]
+    assert kept_skills["$filter"]["cond"]["$not"][0]["$in"][1] == {"$literal": ["Java"]}
+    assert added_skills["$filter"]["input"] == {"$literal": ["$injected-skill"]}
     assert query["$expr"]["$lte"][0]["$size"] == set_values["skills"]
     user_collection.assert_not_called()
 
