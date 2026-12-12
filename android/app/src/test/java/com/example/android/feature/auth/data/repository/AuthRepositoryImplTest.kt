@@ -13,6 +13,7 @@ import com.example.android.feature.auth.data.remote.dto.RefreshRequestDto
 import com.example.android.feature.auth.data.remote.dto.RegisterRequestDto
 import com.example.android.feature.auth.data.remote.dto.TokenResponseDto
 import com.example.android.feature.auth.data.remote.dto.UserDto
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,15 +30,18 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 
 class AuthRepositoryImplTest {
 
     private class FakeProfileAccountLifecycle : ProfileAccountLifecycleController {
         val authenticatedAccounts = mutableListOf<String>()
+        var failure: Exception? = null
 
         override suspend fun onApplicationStarted() = Unit
         override suspend fun onAuthenticated(accountId: String) {
             authenticatedAccounts += accountId
+            failure?.let { throw it }
         }
         override suspend fun onForegrounded() = Unit
         override suspend fun purgeAccount(accountId: String) = Unit
@@ -175,7 +179,10 @@ class AuthRepositoryImplTest {
     private lateinit var tokenManager: TestTokenManager
     private lateinit var profileLifecycle: FakeProfileAccountLifecycle
     private lateinit var repository: AuthRepositoryImpl
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val uncaughtErrors = mutableListOf<Throwable>()
+    private val applicationScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Unconfined + CoroutineExceptionHandler { _, error -> uncaughtErrors += error }
+    )
 
     @Before
     fun setUp() {
@@ -196,6 +203,21 @@ class AuthRepositoryImplTest {
         assertEquals("user_login_1", user.id)
         assertEquals("test@example.com", user.email)
         assertEquals(listOf("user_login_1"), profileLifecycle.authenticatedAccounts)
+    }
+
+    @Test
+    fun authenticationSucceedsWhenBackgroundProfileSyncFails() = runBlocking {
+        profileLifecycle.failure = IOException("timeout")
+
+        val loggedIn = repository.login("test@example.com", "Password123")
+        val registered = repository.register("Abhay Raj", "abhay@example.com", "Password123")
+        val current = repository.getCurrentUser()
+
+        assertEquals("user_login_1", loggedIn.id)
+        assertEquals("user_reg_1", registered.id)
+        assertEquals("me_user_id", current.id)
+        assertEquals(listOf("user_login_1", "user_reg_1", "me_user_id"), profileLifecycle.authenticatedAccounts)
+        assertEquals(emptyList<Throwable>(), uncaughtErrors)
     }
 
     @Test

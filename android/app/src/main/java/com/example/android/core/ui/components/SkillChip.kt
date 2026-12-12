@@ -8,8 +8,8 @@ import androidx.compose.ui.Modifier
 @Composable
 fun SkillChip(
     label: String,
-    onClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
 ) {
     AssistChip(
         onClick = onClick,

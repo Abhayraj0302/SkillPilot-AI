@@ -8,18 +8,18 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface NotificationsApi {
-    @GET("api/notifications")
+    @GET("notifications")
     suspend fun getNotifications(): ApiResponse<List<NotificationDto>>
 
-    @PUT("api/notifications/{id}/read")
+    @PUT("notifications/{id}/read")
     suspend fun markAsRead(@Path("id") id: String): ApiResponse<Unit>
 
-    @PUT("api/notifications/read-all")
+    @PUT("notifications/read-all")
     suspend fun markAllAsRead(): ApiResponse<Unit>
 
-    @DELETE("api/notifications/{id}")
+    @DELETE("notifications/{id}")
     suspend fun deleteNotification(@Path("id") id: String): ApiResponse<Unit>
 
-    @DELETE("api/notifications")
+    @DELETE("notifications")
     suspend fun clearAllNotifications(): ApiResponse<Unit>
 }

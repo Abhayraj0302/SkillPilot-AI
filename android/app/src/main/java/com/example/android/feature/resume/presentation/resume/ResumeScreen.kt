@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.core.ui.components.EmptyState
@@ -105,7 +106,7 @@ fun ResumeScreen(
                         IconButton(onClick = {
                             try {
                                 val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    setDataAndType(Uri.parse(profile.resumeUri), "application/pdf")
+                                    setDataAndType(profile.resumeUri.toUri(), "application/pdf")
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 context.startActivity(intent)

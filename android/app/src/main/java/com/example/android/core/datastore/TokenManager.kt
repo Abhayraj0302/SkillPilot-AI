@@ -1,8 +1,6 @@
 package com.example.android.core.datastore
 
-import android.annotation.TargetApi
 import android.content.Context
-import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -18,7 +16,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.util.Base64
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.toByteString
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -97,23 +96,11 @@ class TokenManagerImpl @Inject constructor(
     override var cachedUserId: String? = null
         private set
 
-    @TargetApi(Build.VERSION_CODES.O)
-    private fun safeEncodeBase64(bytes: ByteArray): String {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Build.VERSION.SDK_INT == 0) {
-            Base64.getEncoder().encodeToString(bytes)
-        } else {
-            android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        }
-    }
+    // Standard padded Base64, identical to the java.util/android.util encodings used for existing data.
+    private fun safeEncodeBase64(bytes: ByteArray): String = bytes.toByteString().base64()
 
-    @TargetApi(Build.VERSION_CODES.O)
-    private fun safeDecodeBase64(str: String): ByteArray {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Build.VERSION.SDK_INT == 0) {
-            Base64.getDecoder().decode(str)
-        } else {
-            android.util.Base64.decode(str, android.util.Base64.NO_WRAP)
-        }
-    }
+    private fun safeDecodeBase64(str: String): ByteArray =
+        str.decodeBase64()?.toByteArray() ?: throw IllegalArgumentException("Invalid Base64 token")
 
     private fun encrypt(plainText: String, aead: Aead): String {
         return try {

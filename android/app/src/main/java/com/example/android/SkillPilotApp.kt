@@ -28,7 +28,7 @@ class SkillPilotApp : Application(), Configuration.Provider {
     lateinit var profileAccountLifecycle: ProfileAccountLifecycle
 
     @Inject
-    @field:ApplicationScope
+    @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
     private var profileRefreshJob: Job? = null

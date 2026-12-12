@@ -37,8 +37,8 @@ fun AppNavGraph(
     tokenManager: TokenManager,
     userPrefs: UserPrefs,
     sessionManager: SessionManager,
-    onStartDestinationReady: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onStartDestinationReady: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
     val startDestination by produceState<String?>(

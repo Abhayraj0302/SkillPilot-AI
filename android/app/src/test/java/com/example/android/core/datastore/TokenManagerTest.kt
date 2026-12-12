@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.KeyTemplates
 import com.google.crypto.tink.KeysetHandle
@@ -20,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.GeneralSecurityException
+import java.util.Base64
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TokenManagerTest {
@@ -60,6 +63,30 @@ class TokenManagerTest {
         assertEquals("access_123", tokenManager.cachedAccessToken)
         assertEquals("access_123", tokenManager.accessToken.first())
         assertEquals("refresh_456", tokenManager.refreshToken.first())
+    }
+
+    @Test
+    fun testTokensStoredWithJavaBase64RemainReadable() = runTest {
+        val dataStore = backgroundScope.createDataStore("legacy_base64.preferences_pb")
+        fun legacyEncrypt(value: String): String =
+            Base64.getEncoder().encodeToString(validAead.encrypt(value.toByteArray(Charsets.UTF_8), null))
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("access_token")] = legacyEncrypt("legacy_access")
+            preferences[stringPreferencesKey("refresh_token")] = legacyEncrypt("legacy_refresh")
+        }
+        val tokenManager = TokenManagerImpl(
+            context = dummyContext,
+            customDataStore = dataStore,
+            customAead = validAead
+        )
+
+        tokenManager.hydrate()
+
+        assertEquals("legacy_access", tokenManager.cachedAccessToken)
+        assertEquals("legacy_refresh", tokenManager.refreshToken.first())
+        tokenManager.saveTokens("new_access", "new_refresh")
+        val stored = dataStore.data.first()[stringPreferencesKey("access_token")]!!
+        assertEquals("new_access", String(validAead.decrypt(Base64.getDecoder().decode(stored), null), Charsets.UTF_8))
     }
 
     @Test
