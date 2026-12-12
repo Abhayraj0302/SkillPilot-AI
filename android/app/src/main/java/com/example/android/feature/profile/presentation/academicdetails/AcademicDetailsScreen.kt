@@ -133,17 +133,7 @@ fun AcademicDetailsScreenContent(
                         }
                     }
 
-                    Text(
-                        text = stringResource(R.string.academic_details_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() }
-                    )
-
-                    Spacer(modifier = Modifier.size(40.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         },

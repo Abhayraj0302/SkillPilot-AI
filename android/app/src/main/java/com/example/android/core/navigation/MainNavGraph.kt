@@ -183,7 +183,10 @@ fun NavGraphBuilder.mainNavGraph(navController: NavHostController) {
         )
     }
     composable(Routes.Settings.route) {
-        SettingsScreen()
+        SettingsScreen(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateToRoute = { route -> navController.navigateTo(route) }
+        )
     }
     composable(Routes.Privacy.route) {
         PrivacyScreen(

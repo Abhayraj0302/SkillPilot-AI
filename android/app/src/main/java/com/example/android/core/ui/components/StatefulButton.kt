@@ -62,7 +62,9 @@ fun StatefulButton(
     errorText: String = "Retry",
     state: StatefulButtonState = StatefulButtonState.IDLE,
     onErrorClick: (() -> Unit)? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    containerColor: Color? = null,
+    contentColor: Color? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -92,16 +94,16 @@ fun StatefulButton(
         label = "StatefulButtonPressScale"
     )
 
-    val containerColor = when (state) {
+    val activeContainerColor = when (state) {
         StatefulButtonState.SUCCESS -> Color(0xFF15803D) // Success green
         StatefulButtonState.ERROR -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.primary
+        else -> containerColor ?: MaterialTheme.colorScheme.primary
     }
 
-    val contentColor = when (state) {
+    val activeContentColor = when (state) {
         StatefulButtonState.SUCCESS -> Color.White
         StatefulButtonState.ERROR -> MaterialTheme.colorScheme.onError
-        else -> MaterialTheme.colorScheme.onPrimary
+        else -> contentColor ?: MaterialTheme.colorScheme.onPrimary
     }
 
     Button(
@@ -125,10 +127,10 @@ fun StatefulButton(
         shape = CircleShape,
         interactionSource = interactionSource,
         colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = 0.6f),
-            disabledContentColor = contentColor.copy(alpha = 0.6f)
+            containerColor = activeContainerColor,
+            contentColor = activeContentColor,
+            disabledContainerColor = activeContainerColor.copy(alpha = 0.6f),
+            disabledContentColor = activeContentColor.copy(alpha = 0.6f)
         )
     ) {
         AnimatedContent(
@@ -154,7 +156,7 @@ fun StatefulButton(
                     StatefulButtonState.LOADING -> {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = contentColor,
+                            color = activeContentColor,
                             strokeWidth = 2.5.dp
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -169,7 +171,7 @@ fun StatefulButton(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = successText,
                             modifier = Modifier.size(22.dp),
-                            tint = contentColor
+                            tint = activeContentColor
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -183,7 +185,7 @@ fun StatefulButton(
                             imageVector = Icons.Rounded.ErrorOutline,
                             contentDescription = errorText,
                             modifier = Modifier.size(22.dp),
-                            tint = contentColor
+                            tint = activeContentColor
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(

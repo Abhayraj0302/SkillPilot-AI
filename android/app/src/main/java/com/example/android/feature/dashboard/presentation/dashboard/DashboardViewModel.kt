@@ -3,6 +3,7 @@ package com.example.android.feature.dashboard.presentation.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.android.core.datastore.TokenManager
+import com.example.android.feature.notifications.domain.usecase.GetNotificationsUseCase
 import com.example.android.feature.profile.domain.model.StudentProfile
 import com.example.android.feature.profile.domain.usecase.GetProfileUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,7 @@ import javax.inject.Inject
 class DashboardViewModel @Inject constructor(
     private val getProfileUseCase: GetProfileUseCase,
     private val tokenManager: TokenManager,
+    private val getNotificationsUseCase: GetNotificationsUseCase? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState.debugSample())
@@ -49,6 +51,17 @@ class DashboardViewModel @Inject constructor(
                 .filterNotNull()
                 .distinctUntilChanged()
                 .collect(::applyProfile)
+        }
+        if (getNotificationsUseCase != null) {
+            viewModelScope.launch {
+                try {
+                    val notifications = getNotificationsUseCase()
+                    val unreadCount = notifications.count { !it.isRead }
+                    _uiState.update { it.copy(unreadNotificationCount = unreadCount) }
+                } catch (_: Exception) {
+                    // Keep existing fallback state on error
+                }
+            }
         }
         loadUserProfile()
     }

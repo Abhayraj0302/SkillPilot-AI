@@ -29,6 +29,25 @@
     <string name="dashboard_no_skill_gaps">Skill gaps will appear when assessment data is available.</string>
     <string name="dashboard_no_next_step">Your next roadmap step will appear when it is ready.</string>
     <string name="dashboard_no_recommendations">No recommended opportunities are available yet.</string>
+    <string name="quick_actions_header">Quick Actions</string>
+    <string name="quick_action_assess_title">Assess Skills</string>
+    <string name="quick_action_assess_sub">Take quiz &amp; prove skills</string>
+    <string name="quick_action_roadmap_title">Roadmap</string>
+    <string name="quick_action_roadmap_sub">Track milestone path</string>
+    <string name="quick_action_resume_title">Resume Audit</string>
+    <string name="quick_action_resume_sub">Score &amp; optimize CV</string>
+    <string name="quick_action_ai_title">AI Co-pilot</string>
+    <string name="quick_action_ai_sub">Instant career chat</string>
+    <string name="quick_action_jobs_title">Job Matcher</string>
+    <string name="quick_action_jobs_sub">Browse matching jobs</string>
+    <string name="daily_activity_header">Daily Activity &amp; Streak</string>
+    <string name="streak_label">%1$d Day Streak</string>
+    <string name="daily_goal_format">%1$d / %2$d mins today</string>
+    <string name="continue_learning_button">Continue Activity</string>
+    <string name="ai_copilot_header">AI Co-pilot Insight</string>
+    <string name="chat_with_copilot_button">Chat with Co-pilot →</string>
+    <string name="verified_skills_header">Verified Skill Proof</string>
+    <string name="active_applications_banner">%1$d Active Applications • View Status</string>
 
     <!-- Skills -->
     <string name="my_skill_profile">My skill profile</string>

@@ -299,7 +299,10 @@ fun ProfileScreenContent(
                             Spacer(modifier = Modifier.height(20.dp))
 
                             // 2. Academic Summary Card
-                            SPCard(modifier = Modifier.fillMaxWidth()) {
+                            SPCard(
+                                onClick = { onNavigateToRoute(Routes.AcademicDetails.route) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Column(modifier = Modifier.padding(20.dp)) {
                                     Text(
                                         text = stringResource(R.string.academic_details_header),
