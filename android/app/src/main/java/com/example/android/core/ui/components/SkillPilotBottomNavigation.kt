@@ -170,7 +170,7 @@ fun SkillPilotBottomNavigation(
     }
 }
 
-@Preview(name = "Floating Bottom Nav Light", showBackground = true)
+@Preview(name = "Floating Bottom Nav Light", showBackground = false)
 @Composable
 private fun SkillPilotBottomNavigationLightPreview() {
     SkillPilotTheme {

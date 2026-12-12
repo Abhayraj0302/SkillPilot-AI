@@ -6,7 +6,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,21 +22,35 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +77,8 @@ import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.Spacing
 import com.example.android.core.util.isNetworkAvailable
 import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun AcademicDetailsScreen(
@@ -109,6 +128,8 @@ fun AcademicDetailsScreenContent(
     onRetryRefresh: () -> Unit = {},
     onRetrySync: () -> Unit = {}
 ) {
+    var showGraduationPicker by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
             Surface(
@@ -296,12 +317,57 @@ fun AcademicDetailsScreenContent(
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                RoleDropdownSelector(
-                                    label = stringResource(R.string.graduation_year_label),
-                                    selectedValue = uiState.graduationYear,
-                                    options = uiState.graduationYearOptions,
-                                    onOptionSelected = onGraduationYearSelected
-                                )
+                                // Expected Graduation Year (iOS-style Wheel Picker field)
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = stringResource(R.string.graduation_year_label),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Surface(
+                                        onClick = { showGraduationPicker = true },
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.CalendarMonth,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Text(
+                                                    text = uiState.graduationYear.ifEmpty { "Select Month & Year" },
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+
+                                            Icon(
+                                                imageVector = Icons.Outlined.KeyboardArrowDown,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -333,6 +399,207 @@ fun AcademicDetailsScreenContent(
             }
         }
     }
+
+    if (showGraduationPicker) {
+        GraduationMonthYearWheelPickerDialog(
+            initialValue = uiState.graduationYear,
+            onDismiss = { showGraduationPicker = false },
+            onConfirm = { confirmedValue ->
+                onGraduationYearSelected(confirmedValue)
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GraduationMonthYearWheelPickerDialog(
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val months = listOf(
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    )
+    val years = (2018..2048).map { it.toString() }
+
+    val initialParts = initialValue.split(" ")
+    var selectedMonth by remember {
+        mutableStateOf(
+            if (initialParts.isNotEmpty() && initialParts[0] in months) initialParts[0] else "June"
+        )
+    }
+    var selectedYear by remember {
+        mutableStateOf(
+            initialParts.lastOrNull { it.toIntOrNull() != null } ?: "2026"
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 36.dp, top = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Expected Graduation",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Wheel Pickers Container (Side-by-side Month and Year wheels)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Exact single-item selection highlight window (48.dp height)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .height(48.dp)
+                ) {}
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Month Wheel
+                    WheelPickerColumn(
+                        items = months,
+                        selectedItem = selectedMonth,
+                        onItemSelected = { selectedMonth = it },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    // Year Wheel
+                    WheelPickerColumn(
+                        items = years,
+                        selectedItem = selectedYear,
+                        onItemSelected = { selectedYear = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            SPButton(
+                text = "Confirm",
+                onClick = {
+                    onConfirm("$selectedMonth $selectedYear")
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+fun WheelPickerColumn(
+    items: List<String>,
+    selectedItem: String,
+    onItemSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val itemHeight = 44.dp
+    val visibleHeight = 220.dp
+    val spacerHeight = (visibleHeight - itemHeight) / 2
+
+    val initialIndex = remember(selectedItem) { items.indexOf(selectedItem).coerceAtLeast(0) }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialIndex
+    )
+    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (!listState.isScrollInProgress) {
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            val viewportCenter = layoutInfo.viewportStartOffset + (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset) / 2
+            val closestItem = visibleItems.minByOrNull { item ->
+                val itemCenter = item.offset + item.size / 2
+                abs(itemCenter - viewportCenter)
+            }
+            closestItem?.let {
+                val index = it.index - 1
+                if (index in items.indices) {
+                    val newItem = items[index]
+                    if (newItem != selectedItem) {
+                        onItemSelected(newItem)
+                    }
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .height(visibleHeight)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        LazyColumn(
+            state = listState,
+            flingBehavior = flingBehavior,
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item { Spacer(modifier = Modifier.height(spacerHeight)) }
+            items(items) { item ->
+                val isSelected = item == selectedItem
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight)
+                        .clickable {
+                            onItemSelected(item)
+                            val idx = items.indexOf(item)
+                            coroutineScope.launch {
+                                listState.animateScrollToItem(idx)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = item,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            }
+            item { Spacer(modifier = Modifier.height(spacerHeight)) }
+        }
+    }
 }
 
 @Preview(showBackground = true, showSystemUi = true)
@@ -344,9 +611,9 @@ fun AcademicDetailsScreenPreview() {
                 isLoading = false,
                 college = "Sahyadri Institute of Technology",
                 degree = "B.Tech",
-                branch = "B.Tech Artificial Intelligence",
+                branch = "Artificial Intelligence",
                 semester = "Semester 4",
-                graduationYear = "2026"
+                graduationYear = "June 2026"
             ),
             onCollegeSelected = {},
             onDegreeSelected = {},
