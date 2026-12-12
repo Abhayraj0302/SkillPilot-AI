@@ -19,13 +19,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +82,10 @@ fun SettingsScreen(
         onToggleAssessmentAlerts = viewModel::toggleAssessmentAlerts,
         onToggleAiPersonalization = viewModel::toggleAiPersonalization,
         onToggleAutoSync = viewModel::toggleAutoSync,
+        onToggleDarkMode = viewModel::toggleDarkMode,
         onToggleCompactMode = viewModel::toggleCompactMode,
+        onToggleHaptics = viewModel::toggleHaptics,
+        onToggleDownloadOverWifiOnly = viewModel::toggleDownloadOverWifiOnly,
         onClearCache = {
             viewModel.clearAppCache {
                 Toast.makeText(context, "App cache cleared successfully", Toast.LENGTH_SHORT).show()
@@ -99,9 +107,14 @@ fun SettingsScreenContent(
     onToggleAssessmentAlerts: () -> Unit = {},
     onToggleAiPersonalization: () -> Unit = {},
     onToggleAutoSync: () -> Unit = {},
+    onToggleDarkMode: () -> Unit = {},
     onToggleCompactMode: () -> Unit = {},
+    onToggleHaptics: () -> Unit = {},
+    onToggleDownloadOverWifiOnly: () -> Unit = {},
     onClearCache: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+
     Scaffold(
         topBar = {
             Surface(
@@ -159,6 +172,46 @@ fun SettingsScreenContent(
                 .padding(innerPadding)
                 .padding(horizontal = Spacing.xl, vertical = Spacing.md)
         ) {
+            // Section Header: Appearance & Display
+            Text(
+                text = "Appearance & Display",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SPCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    SettingToggleRow(
+                        icon = Icons.Outlined.DarkMode,
+                        title = "Dark Theme",
+                        subtitle = "Enable dark appearance across all screens",
+                        checked = uiState.isDarkMode,
+                        onCheckedChange = { onToggleDarkMode() }
+                    )
+
+                    SettingToggleRow(
+                        icon = Icons.Outlined.Palette,
+                        title = "Compact Card View",
+                        subtitle = "Display dense job & skill cards to fit more content",
+                        checked = uiState.isCompactMode,
+                        onCheckedChange = { onToggleCompactMode() }
+                    )
+
+                    SettingToggleRow(
+                        icon = Icons.Outlined.Vibration,
+                        title = "Haptic Feedback",
+                        subtitle = "Vibrate slightly on button presses & milestones",
+                        checked = uiState.isHapticsEnabled,
+                        onCheckedChange = { onToggleHaptics() }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // Section Header: Notifications
             Text(
                 text = "Notifications & Alerts",
@@ -231,9 +284,9 @@ fun SettingsScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Section Header: Display & Theme
+            // Section Header: Network & Data Usage
             Text(
-                text = "Display & Preferences",
+                text = "Network & Data Usage",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -244,11 +297,11 @@ fun SettingsScreenContent(
             SPCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     SettingToggleRow(
-                        icon = Icons.Outlined.Palette,
-                        title = "Compact Card View",
-                        subtitle = "Display dense job & skill cards to fit more content",
-                        checked = uiState.isCompactMode,
-                        onCheckedChange = { onToggleCompactMode() }
+                        icon = Icons.Outlined.Wifi,
+                        title = "Download over Wi-Fi Only",
+                        subtitle = "Prevent downloading large resume assets on cellular data",
+                        checked = uiState.isDownloadOverWifiOnly,
+                        onCheckedChange = { onToggleDownloadOverWifiOnly() }
                     )
                 }
             }
@@ -291,6 +344,36 @@ fun SettingsScreenContent(
                 },
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Section Header: Support & Legal
+            Text(
+                text = "Support & Legal",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProfileNavigationItem(
+                    title = "Help Center & FAQ",
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    onClick = {
+                        Toast.makeText(context, "Opening Help Center...", Toast.LENGTH_SHORT).show()
+                    }
+                )
+
+                ProfileNavigationItem(
+                    title = "Terms of Service & Policies",
+                    icon = Icons.Outlined.Description,
+                    onClick = {
+                        Toast.makeText(context, "Opening Terms of Service...", Toast.LENGTH_SHORT).show()
+                    }
+                )
+            }
 
             Spacer(modifier = Modifier.height(32.dp))
 

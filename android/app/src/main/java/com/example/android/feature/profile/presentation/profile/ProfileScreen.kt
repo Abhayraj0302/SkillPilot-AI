@@ -415,11 +415,7 @@ fun ProfileScreenContent(
                                 ProfileNavigationItem(
                                     title = stringResource(R.string.settings_label),
                                     icon = Icons.Outlined.Settings,
-                                    onClick = {
-                                        if (FeatureFlags.ENABLE_STUB_SCREENS) {
-                                            onNavigateToRoute(Routes.Settings.route)
-                                        }
-                                    }
+                                    onClick = { onNavigateToRoute(Routes.Settings.route) }
                                 )
                             }
 

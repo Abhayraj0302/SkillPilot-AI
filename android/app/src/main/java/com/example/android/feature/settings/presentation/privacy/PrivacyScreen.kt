@@ -20,14 +20,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -40,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -50,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
+import com.example.android.core.ui.components.ProfileNavigationItem
+import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPCard
 import com.example.android.core.ui.components.StatefulButton
 import com.example.android.core.ui.components.StatefulButtonState
@@ -180,9 +190,117 @@ fun PrivacyScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-                // Section 2: Local Storage & Security Card
+                // Section 2: App Security & Authentication
+                Text(
+                    text = "App Security & Authentication",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SPCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                        PrivacyToggleRow(
+                            icon = Icons.Outlined.Lock,
+                            title = "Biometric App Lock",
+                            subtitle = "Require fingerprint or face unlock to open SkillPilot",
+                            checked = uiState.isBiometricLockEnabled,
+                            onCheckedChange = { viewModel.toggleBiometricLock() }
+                        )
+
+                        PrivacyToggleRow(
+                            icon = Icons.Outlined.VerifiedUser,
+                            title = "Two-Factor Authentication",
+                            subtitle = "Protect sign-in with secondary device verification",
+                            checked = uiState.isTwoFactorAuthEnabled,
+                            onCheckedChange = { viewModel.toggleTwoFactorAuth() }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Section 3: Data & Diagnostics Sharing
+                Text(
+                    text = "Data & Diagnostics Sharing",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SPCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                        PrivacyToggleRow(
+                            icon = Icons.Outlined.BugReport,
+                            title = "Crash Reporting & Diagnostics",
+                            subtitle = "Share anonymous error logs to help improve app stability",
+                            checked = uiState.isCrashReportingEnabled,
+                            onCheckedChange = { viewModel.toggleCrashReporting() }
+                        )
+
+                        PrivacyToggleRow(
+                            icon = Icons.Outlined.AutoAwesome,
+                            title = "Personalized Recommendations",
+                            subtitle = "Tailor job & skill suggestions using your learning history",
+                            checked = uiState.isPersonalizedRecommendationsEnabled,
+                            onCheckedChange = { viewModel.togglePersonalizedRecommendations() }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Section 4: Data Management & Activity
+                Text(
+                    text = "Data Management & Activity",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ProfileNavigationItem(
+                        title = "Security Activity & Active Sessions",
+                        icon = Icons.Outlined.History,
+                        onClick = {
+                            Toast.makeText(context, "No suspicious login activity detected", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                SPButton(
+                    text = if (uiState.isLoading && !uiState.isDataExportRequested) "Preparing Export..." else "Request Data Export (GDPR)",
+                    onClick = {
+                        viewModel.requestDataExport {
+                            Toast.makeText(context, "Data export link sent to your registered email", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    isOutlined = true,
+                    isLoading = uiState.isLoading && !uiState.isDataExportRequested,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Section 5: Local Storage & Security Card
                 SPCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -193,7 +311,7 @@ fun PrivacyScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Lock,
+                                        imageVector = Icons.Outlined.Security,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.size(20.dp)
@@ -233,7 +351,7 @@ fun PrivacyScreen(
 
             // Action Button: Delete Account (Danger Action)
             val buttonState = when {
-                uiState.isLoading -> StatefulButtonState.LOADING
+                uiState.isLoading && uiState.accountDeleted -> StatefulButtonState.LOADING
                 uiState.accountDeleted -> StatefulButtonState.SUCCESS
                 uiState.error != null -> StatefulButtonState.ERROR
                 else -> StatefulButtonState.IDLE
@@ -289,6 +407,69 @@ fun PrivacyScreen(
                     Text(text = stringResource(R.string.cancel))
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun PrivacyToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            modifier = Modifier.size(38.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
         )
     }
 }

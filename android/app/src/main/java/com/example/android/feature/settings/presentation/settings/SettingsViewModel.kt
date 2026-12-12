@@ -45,6 +45,14 @@ class SettingsViewModel @Inject constructor() : ViewModel() {
         _uiState.update { it.copy(isCompactMode = !it.isCompactMode) }
     }
 
+    fun toggleHaptics() {
+        _uiState.update { it.copy(isHapticsEnabled = !it.isHapticsEnabled) }
+    }
+
+    fun toggleDownloadOverWifiOnly() {
+        _uiState.update { it.copy(isDownloadOverWifiOnly = !it.isDownloadOverWifiOnly) }
+    }
+
     fun clearAppCache(onComplete: () -> Unit) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }

@@ -8,6 +8,8 @@ data class SettingsUiState(
     val isAutoSyncEnabled: Boolean = true,
     val isDarkMode: Boolean = false,
     val isCompactMode: Boolean = false,
+    val isHapticsEnabled: Boolean = true,
+    val isDownloadOverWifiOnly: Boolean = true,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val cacheCleared: Boolean = false
