@@ -128,8 +128,8 @@ fun AuthScreenContent(
     onToggleRegisterPasswordVisibility: () -> Unit,
     onToggleConfirmPasswordVisibility: () -> Unit,
     onRegisterClick: () -> Unit,
-    onComingSoon: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onComingSoon: () -> Unit = {}
 ) {
     Column(
         modifier = modifier

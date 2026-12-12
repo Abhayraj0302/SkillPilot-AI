@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+<!-- Debug builds only: the local API runs over plain HTTP on the emulator host (10.0.2.2) or a LAN
+     IP chosen in local.properties, which a domain-config cannot enumerate. Release keeps cleartext off. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

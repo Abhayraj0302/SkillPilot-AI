@@ -86,9 +86,9 @@ fun AcademicDetailsScreenContent(
     onGraduationYearSelected: (String) -> Unit,
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onRetryRefresh: () -> Unit = {},
-    onRetrySync: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onRetrySync: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
