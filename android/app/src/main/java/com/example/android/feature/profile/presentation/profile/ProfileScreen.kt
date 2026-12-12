@@ -24,7 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import com.example.android.core.ui.components.BadgeTone
+import com.example.android.core.ui.components.StatusBadge
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileUpload
@@ -222,7 +225,7 @@ fun ProfileScreenContent(
                         EnterTransition.None togetherWith ExitTransition.None
                     } else {
                         fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
-                            fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
+                                fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
                     }
                 },
                 contentKey = { state ->
@@ -304,55 +307,73 @@ fun ProfileScreenContent(
                                 onClick = { onNavigateToRoute(Routes.AcademicDetails.route) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(20.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.academic_details_header),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.School,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
 
-                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.width(14.dp))
 
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.college_label),
-                                        value = profile.college
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.academic_details_header),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onBackground
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
 
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                        Spacer(modifier = Modifier.height(4.dp))
 
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.degree_label),
-                                        value = profile.degree
-                                    )
+                                        Text(
+                                            text = profile.college.ifBlank { "University / College not set" },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
 
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                        Spacer(modifier = Modifier.height(2.dp))
 
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.branch_label),
-                                        value = profile.branch
-                                    )
+                                        Text(
+                                            text = "${profile.degree} • ${profile.branch.ifBlank { profile.semester }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
 
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.semester_label),
-                                        value = profile.semester
-                                    )
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.graduation_year_label),
-                                        value = profile.graduationYear
-                                    )
-
-                                    Spacer(modifier = Modifier.height(10.dp))
-
-                                    ProfileInfoRow(
-                                        label = stringResource(R.string.cgpa_label),
-                                        value = profile.cgpa,
-                                        isMonospace = true
-                                    )
+                                        if (profile.cgpa.isNotBlank()) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            StatusBadge(
+                                                text = "CGPA: ${profile.cgpa}",
+                                                tone = BadgeTone.Neutral
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -636,31 +657,7 @@ private fun getFileNameFromUri(context: Context, uri: Uri): String? {
     return fileName
 }
 
-@Composable
-private fun ProfileInfoRow(
-    label: String,
-    value: String,
-    isMonospace: Boolean = false
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontFamily = if (isMonospace) RobotoMono else MaterialTheme.typography.bodyMedium.fontFamily,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-    }
-}
+
 
 @Preview(name = "Profile Content Success", showBackground = true, showSystemUi = true)
 @Composable

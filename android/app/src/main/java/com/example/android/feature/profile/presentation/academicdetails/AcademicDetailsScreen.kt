@@ -1,6 +1,11 @@
 package com.example.android.feature.profile.presentation.academicdetails
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -36,21 +40,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.R
 import com.example.android.core.ui.components.BadgeTone
+import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.FormSkeleton
+import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.RoleDropdownSelector
 import com.example.android.core.ui.components.SPButton
+import com.example.android.core.ui.components.SPCard
 import com.example.android.core.ui.components.StatefulButton
 import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.theme.SkillPilotTheme
-import com.example.android.core.ui.theme.skillPilotColors
+import com.example.android.core.ui.theme.Spacing
 import com.example.android.core.util.isNetworkAvailable
 import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
@@ -112,28 +119,38 @@ fun AcademicDetailsScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         onClick = onCancelClick,
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(42.dp)
                             .minimumInteractiveComponentSize()
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.back),
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.academic_details_item_label),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .semantics { heading() }
+                    )
+
+                    Spacer(modifier = Modifier.size(42.dp))
                 }
             }
         },
@@ -147,199 +164,172 @@ fun AcademicDetailsScreenContent(
                 .background(MaterialTheme.colorScheme.background)
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = Spacing.xl, vertical = Spacing.md)
         ) {
-            Column {
-                // Headline & Subtitle
-                Text(
-                    text = stringResource(R.string.academic_details_headline),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.semantics { heading() }
+            if (uiState.errorMessage != null && !uiState.hasCachedData) {
+                ErrorView(message = uiState.errorMessage ?: "", onRetry = onRetryRefresh)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (uiState.hasCachedData) {
+                ProfileSyncStatusBanner(
+                    isRefreshing = uiState.isRefreshing,
+                    isStale = uiState.isStale,
+                    isPendingSync = uiState.isPendingSync,
+                    isSyncFailed = uiState.isSyncFailed,
+                    onRetrySync = onRetrySync
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = stringResource(R.string.academic_details_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                if (uiState.isLoading) {
+            AnimatedContent(
+                targetState = uiState.isLoading,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(Motion.FADE_DURATION_MS)) togetherWith
+                    fadeOut(animationSpec = tween(Motion.FADE_DURATION_MS))
+                },
+                label = "AcademicDetailsLoadingTransition"
+            ) { isLoading ->
+                if (isLoading) {
                     FormSkeleton(fieldCount = 5)
                 } else {
-                    if (uiState.errorMessage != null) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp)
-                        ) {
-                            Text(
-                                text = uiState.errorMessage,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-
-                    if (uiState.hasCachedData) {
-                        ProfileSyncStatusBanner(
-                            isRefreshing = uiState.isRefreshing,
-                            isStale = uiState.isStale,
-                            isPendingSync = uiState.isPendingSync,
-                            isSyncFailed = uiState.isSyncFailed,
-                            onRetrySync = onRetrySync
-                        )
-                    }
-
-                    // Academic Summary Overview Card
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.skillPilotColors.avatar,
-                                modifier = Modifier.size(52.dp)
+                        // Academic Summary Overview Card
+                        SPCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.School,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(26.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.School,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = uiState.college.ifBlank { "Select College" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                    Text(
+                                        text = "${uiState.degree} • ${uiState.branch.ifBlank { "Specialization" }}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    StatusBadge(
+                                        text = "${uiState.semester} (Grad: ${uiState.graduationYear})",
+                                        tone = BadgeTone.Neutral
                                     )
                                 }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
+                        // Academic Particulars Card
+                        SPCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(20.dp)) {
                                 Text(
-                                    text = uiState.college.ifBlank { "Select College" },
-                                    style = MaterialTheme.typography.titleSmall,
+                                    text = "Academic Particulars",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
 
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
 
-                                Text(
-                                    text = "${uiState.degree} • ${uiState.branch.ifBlank { "Specialization" }}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                RoleDropdownSelector(
+                                    label = stringResource(R.string.college_label),
+                                    selectedValue = uiState.college,
+                                    options = uiState.collegeOptions,
+                                    onOptionSelected = onCollegeSelected
                                 )
 
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(16.dp))
 
-                                StatusBadge(
-                                    text = "${uiState.semester} (Grad: ${uiState.graduationYear})",
-                                    tone = BadgeTone.Neutral
+                                RoleDropdownSelector(
+                                    label = stringResource(R.string.degree_label),
+                                    selectedValue = uiState.degree,
+                                    options = uiState.degreeOptions,
+                                    onOptionSelected = onDegreeSelected
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                RoleDropdownSelector(
+                                    label = stringResource(R.string.branch_label),
+                                    selectedValue = uiState.branch,
+                                    options = uiState.branchOptions,
+                                    onOptionSelected = onBranchSelected
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                RoleDropdownSelector(
+                                    label = stringResource(R.string.graduation_semester_label),
+                                    selectedValue = uiState.semester,
+                                    options = uiState.semesterOptions,
+                                    onOptionSelected = onSemesterSelected
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                RoleDropdownSelector(
+                                    label = stringResource(R.string.graduation_year_label),
+                                    selectedValue = uiState.graduationYear,
+                                    options = uiState.graduationYearOptions,
+                                    onOptionSelected = onGraduationYearSelected
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Action Buttons
+                        val buttonState = when {
+                            uiState.isSaving -> StatefulButtonState.LOADING
+                            uiState.isSuccess -> StatefulButtonState.SUCCESS
+                            uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
+                            else -> StatefulButtonState.IDLE
+                        }
+
+                        StatefulButton(
+                            text = stringResource(R.string.save_academic_details),
+                            onClick = onSaveClick,
+                            modifier = Modifier.fillMaxWidth(),
+                            loadingText = "Saving Academic Details...",
+                            successText = "Details Saved",
+                            errorText = "Retry Save",
+                            state = buttonState,
+                            onErrorClick = onSaveClick,
+                            enabled = !uiState.isLoading
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // 1. College Dropdown Selector
-                    RoleDropdownSelector(
-                        label = stringResource(R.string.college_label),
-                        selectedValue = uiState.college,
-                        options = uiState.collegeOptions,
-                        onOptionSelected = onCollegeSelected
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 2. Degree Dropdown Selector
-                    RoleDropdownSelector(
-                        label = stringResource(R.string.degree_label),
-                        selectedValue = uiState.degree,
-                        options = uiState.degreeOptions,
-                        onOptionSelected = onDegreeSelected
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 3. Branch Dropdown Selector
-                    RoleDropdownSelector(
-                        label = stringResource(R.string.branch_label),
-                        selectedValue = uiState.branch,
-                        options = uiState.branchOptions,
-                        onOptionSelected = onBranchSelected
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 4. Graduation Semester Dropdown Selector
-                    RoleDropdownSelector(
-                        label = stringResource(R.string.graduation_semester_label),
-                        selectedValue = uiState.semester,
-                        options = uiState.semesterOptions,
-                        onOptionSelected = onSemesterSelected
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // 5. Expected Graduation Year Dropdown Selector
-                    RoleDropdownSelector(
-                        label = stringResource(R.string.graduation_year_label),
-                        selectedValue = uiState.graduationYear,
-                        options = uiState.graduationYearOptions,
-                        onOptionSelected = onGraduationYearSelected
-                    )
-
-                    Spacer(modifier = Modifier.height(32.dp))
                 }
-            }
-
-            // Action Buttons
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            ) {
-                val buttonState = when {
-                    uiState.isSaving -> StatefulButtonState.LOADING
-                    uiState.isSuccess -> StatefulButtonState.SUCCESS
-                    uiState.errorMessage != null -> StatefulButtonState.ERROR
-                    else -> StatefulButtonState.IDLE
-                }
-
-                StatefulButton(
-                    text = stringResource(R.string.save_academic_details),
-                    onClick = onSaveClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    loadingText = "Saving...",
-                    successText = "Saved",
-                    errorText = "Retry",
-                    state = buttonState,
-                    onErrorClick = onSaveClick,
-                    enabled = !uiState.isLoading
-                )
-
-                SPButton(
-                    text = stringResource(R.string.cancel),
-                    onClick = onCancelClick,
-                    isOutlined = true,
-                    enabled = !uiState.isSaving && !uiState.isSuccess,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     }

@@ -95,13 +95,32 @@ class EditProfileViewModel @Inject constructor(
         }
         val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
 
+        // Parse phone into country code and digits if formatted with space (e.g. "+1 98********")
+        var countryCode = "+1"
+        var digits = profile.phone
+        val trimmedPhone = profile.phone.trim()
+        if (trimmedPhone.startsWith("+")) {
+            val parts = trimmedPhone.split(" ", limit = 2)
+            if (parts.size == 2) {
+                countryCode = parts[0]
+                digits = parts[1]
+            } else if (parts.size == 1) {
+                val matchingCountry = PredefinedCountries.firstOrNull { trimmedPhone.startsWith(it.dialCode) }
+                if (matchingCountry != null) {
+                    countryCode = matchingCountry.dialCode
+                    digits = trimmedPhone.removePrefix(matchingCountry.dialCode).trim()
+                }
+            }
+        }
+
         _uiState.update { currentState ->
             currentState.copy(
                 isLoading = false,
                 fullName = profile.fullName,
                 email = profile.email,
                 bio = profile.bio,
-                phone = profile.phone,
+                phoneDigits = digits,
+                selectedCountryCode = countryCode,
                 linkedinUrl = profile.linkedinUrl,
                 githubUrl = profile.githubUrl,
                 portfolioUrl = profile.portfolioUrl,
@@ -160,9 +179,14 @@ class EditProfileViewModel @Inject constructor(
         _uiState.update { it.copy(bio = bio) }
     }
 
-    fun onPhoneChanged(phone: String) {
+    fun onPhoneDigitsChanged(phoneDigits: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(phone = phone) }
+        _uiState.update { it.copy(phoneDigits = phoneDigits) }
+    }
+
+    fun onCountryCodeSelected(countryCode: String) {
+        hasEditedInputs = true
+        _uiState.update { it.copy(selectedCountryCode = countryCode) }
     }
 
     fun onLinkedinUrlChanged(linkedinUrl: String) {
@@ -217,7 +241,7 @@ class EditProfileViewModel @Inject constructor(
                     ?: throw IllegalStateException("Profile is unavailable for editing")
                 val fullName = currentState.fullName.trim()
                 val bio = currentState.bio.trim()
-                val phone = currentState.phone.trim()
+                val phone = if (currentState.phoneDigits.isBlank()) "" else "${currentState.selectedCountryCode} ${currentState.phoneDigits.trim()}"
                 val linkedinUrl = currentState.linkedinUrl.trim()
                 val githubUrl = currentState.githubUrl.trim()
                 val portfolioUrl = currentState.portfolioUrl.trim()
