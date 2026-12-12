@@ -36,7 +36,7 @@ class AuthRepositoryImpl @Inject constructor(
         }
         val user = mapper.toDomain(userDto)
         tokenManager.saveSession(tokenResponse.accessToken, tokenResponse.refreshToken, user.id, user.email, user.fullName)
-        applicationScope.launch { profileAccountLifecycle.onAuthenticated(user.id) }
+        syncProfileInBackground(user.id)
         return user
     }
 
@@ -49,7 +49,7 @@ class AuthRepositoryImpl @Inject constructor(
         }
         val user = mapper.toDomain(userDto)
         tokenManager.saveSession(tokenResponse.accessToken, tokenResponse.refreshToken, user.id, user.email, user.fullName)
-        applicationScope.launch { profileAccountLifecycle.onAuthenticated(user.id) }
+        syncProfileInBackground(user.id)
         return user
     }
 
@@ -88,11 +88,23 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
 
+    private fun syncProfileInBackground(accountId: String) {
+        applicationScope.launch {
+            try {
+                profileAccountLifecycle.onAuthenticated(accountId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Best effort: a failed profile pull must not crash the app; the foreground refresh retries it.
+            }
+        }
+    }
+
     override suspend fun getCurrentUser(): User {
         val userDto = executeApiCall { api.getMe() }
         val user = mapper.toDomain(userDto)
         tokenManager.saveUser(user.id, user.email, user.fullName)
-        applicationScope.launch { profileAccountLifecycle.onAuthenticated(user.id) }
+        syncProfileInBackground(user.id)
         return user
     }
 }

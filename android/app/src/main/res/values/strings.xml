@@ -15,14 +15,11 @@
 
     <!-- Dashboard -->
     <string name="dashboard_title">Your\nDashboard</string>
-    <string name="good_morning">Good morning, %1$s</string>
     <string name="greeting_format">%1$s, %2$s</string>
     <string name="readiness_metric">Readiness</string>
     <string name="gaps_metric">Gaps</string>
     <string name="top_gaps_header">Your top 3 gaps</string>
     <string name="recommended_header">Recommended for you</string>
-    <string name="next_step_title">Next: Build with pandas</string>
-    <string name="next_step_subtitle">Week 2 • 3 hours</string>
     <string name="dashboard_target_role_unavailable">No target role selected</string>
     <string name="dashboard_readiness_unavailable">Your readiness report will appear here</string>
     <string name="dashboard_score_after_assessment">Complete an assessment to see your readiness score.</string>
@@ -40,32 +37,11 @@
     <!-- Add Skill -->
     <string name="add_skill_title">Add skill &amp; evidence</string>
     <string name="add_skill_subtitle">Stronger proof. A clearer profile.</string>
-    <string name="self_declare_title">Self-declare</string>
-    <string name="self_declare_desc">Tell us your skill and proficiency.</string>
-    <string name="take_assessment_title">Take assessment</string>
-    <string name="take_assessment_desc">Get a score from a short skill check.</string>
-    <string name="attach_project_title">Attach project</string>
-    <string name="attach_project_desc">Add a repository or project link.</string>
-    <string name="attach_certificate_title">Attach certificate</string>
-    <string name="attach_certificate_desc">Upload a credential for verification.</string>
 
     <!-- Welcome -->
-    <string name="welcome_title">SkillPilot AI</string>
-    <string name="welcome_subtitle">AI career roadmap &amp; proof</string>
-    <string name="welcome_tagline">Your career,\nmapped and proven</string>
-    <string name="welcome_desc">AI-powered skill gap analysis, personalized roadmaps, and verified proof of capability.</string>
-    <string name="get_started">Get Started</string>
-    <string name="already_have_account">Already have an account? Sign in</string>
 
     <!-- Auth -->
-    <string name="sign_in">Sign in</string>
-    <string name="sign_up">Sign up</string>
-    <string name="email">Email address</string>
-    <string name="password">Password</string>
-    <string name="confirm_password">Confirm password</string>
     <string name="full_name">Full name</string>
-    <string name="forgot_password">Forgot password?</string>
-    <string name="or_continue_with">or continue with</string>
 
     <!-- Profile Setup -->
     <string name="profile_setup_title">Set up your profile</string>
@@ -73,13 +49,11 @@
     <string name="step_one_of_one">Step 1 of 1 • Make your roadmap yours</string>
     <string name="college_label">College</string>
     <string name="branch_label">Branch</string>
-    <string name="year_of_study_label">Year of study</string>
     <string name="target_role_label">Target role</string>
     <string name="specify_target_role">Specify target role</string>
 
     <!-- Roadmap / AI Career Analysis -->
     <string name="ai_career_analysis_title">AI Career Analysis</string>
-    <string name="ai_career_analysis_headline">AI Career\nAnalysis</string>
     <string name="ai_career_analysis_subtitle">Turn your experience into a clear career plan</string>
     <string name="upload_your_resume">Upload your resume</string>
     <string name="upload_resume_hint">PDF or DOCX • up to 10 MB</string>
@@ -89,15 +63,12 @@
     <string name="privacy_secure_note">Your data is secure and private</string>
     <string name="start_career_analysis">Start career analysis</string>
     <string name="more_options">More options</string>
-    <string name="retry">Retry</string>
     <string name="no_suggested_targets">No suggested targets available.</string>
 
     <!-- Career Goal / Choose Your Target -->
     <string name="choose_your_target_title">Choose your target</string>
     <string name="where_do_you_want_to_go_headline">Where do you\nwant to go?</string>
     <string name="where_do_you_want_to_go_subtitle">Compare your evidence with a role or a specific job description.</string>
-    <string name="tab_target_role">Target role</string>
-    <string name="tab_paste_job_description">Paste job description</string>
     <string name="select_a_role_label">Select a role</string>
     <string name="or_paste_job_description_label">Or paste a job description</string>
     <string name="job_description_disclaimer">Use job text only. Remove personal or confidential information before pasting.</string>
@@ -110,9 +81,6 @@
     <string name="matched_label">matched</string>
     <string name="partial_label">partial</string>
     <string name="missing_label">missing</string>
-    <string name="match_status_matched">Matched</string>
-    <string name="match_status_partial">Partial</string>
-    <string name="match_status_missing">Missing</string>
     <string name="missing_evidence_note">Missing evidence is not the same as missing skill.</string>
     <string name="no_skill_gaps_available">No skill gaps found.</string>
 
@@ -125,14 +93,7 @@
     <string name="high_match_count_label">High Match</string>
     <string name="my_applications_button">My Applications</string>
     <string name="no_opportunities_found">No opportunities found.</string>
-    <string name="filter_all">All</string>
-    <string name="filter_full_time">Full-time</string>
-    <string name="filter_internship">Internship</string>
-    <string name="filter_remote">Remote</string>
-    <string name="filter_high_match">High Match</string>
     <string name="apply_now">Apply Now</string>
-    <string name="apply_success">Application submitted successfully!</string>
-    <string name="apply_failed_default">Failed to submit application</string>
     <string name="match_score_format">%1$d%% Match</string>
     <string name="opportunity_detail_title">Opportunity Details</string>
     <string name="job_description_header">Job Description</string>
@@ -141,13 +102,11 @@
     <string name="experience_level_label">Experience level</string>
     <string name="department_label">Department</string>
     <string name="work_mode_label">Work mode</string>
-    <string name="posted_date_label">Posted</string>
     <string name="save_for_later">Save for Later</string>
     <string name="applied_button">Applied</string>
     <string name="opportunity_not_found">Opportunity details not available.</string>
 
     <!-- Profile -->
-    <string name="profile_screen_title">My Profile</string>
     <string name="profile_headline">Your Profile,\nall in one place</string>
     <string name="academic_details_header">Academic Details</string>
     <string name="academic_details_title">Academic Details</string>
@@ -163,16 +122,13 @@
     <string name="account_settings_header">Account &amp; Settings</string>
     <string name="edit_profile_label">Edit Profile</string>
     <string name="edit_profile_title">Edit Profile</string>
-    <string name="edit_profile_headline">Update your personal details</string>
     <string name="bio_label">Professional Bio</string>
     <string name="bio_placeholder">A short professional introduction</string>
     <string name="phone_label">Phone Number</string>
     <string name="linkedin_url_label">LinkedIn URL</string>
     <string name="github_url_label">GitHub URL</string>
     <string name="portfolio_url_label">Portfolio URL</string>
-    <string name="skills_label">Skills</string>
     <string name="skills_placeholder">Python, Kotlin, PyTorch</string>
-    <string name="skills_comma_separated_note">Different skills must be comma-separated</string>
     <string name="skills_label_with_note">Skills (comma-separated)</string>
     <string name="save_changes">Save Changes</string>
     <string name="email_label">Email Address</string>
@@ -215,7 +171,6 @@
     <string name="clear_all_notifications">Clear all</string>
     <string name="notifications_unread_count_label">Unread</string>
     <string name="notifications_total_count_label">Total</string>
-    <string name="no_notifications_title">All caught up!</string>
     <string name="no_notifications_message">You have no notifications matching this category.</string>
     <string name="notification_action_view">View details</string>
     <string name="notification_dismiss">Dismiss</string>

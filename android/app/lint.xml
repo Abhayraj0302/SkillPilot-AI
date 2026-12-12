@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Kotlin 2.5 is blocked by Hilt 2.61's bundled kotlin-metadata reader (max 2.4); see gradle/libs.versions.toml. -->
+    <issue id="NewerVersionAvailable">
+        <ignore regexp="org\.jetbrains\.kotlin\..* than 2\.4\.\d+ is available: 2\.5\." />
+    </issue>
+</lint>
