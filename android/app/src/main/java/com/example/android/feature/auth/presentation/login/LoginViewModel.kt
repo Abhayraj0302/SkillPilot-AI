@@ -6,6 +6,7 @@ import com.example.android.feature.auth.domain.usecase.LoginUseCase
 import com.example.android.feature.auth.util.AuthErrorMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,7 +49,7 @@ class LoginViewModel @Inject constructor(
     }
 
     fun login(onSuccess: () -> Unit) {
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.isLoading || _uiState.value.isSuccess) return
 
         val rawEmail = _uiState.value.email
         val email = rawEmail.trim().lowercase()
@@ -79,7 +80,8 @@ class LoginViewModel @Inject constructor(
             }
             try {
                 loginUseCase(email = email, password = password)
-                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+                _uiState.update { currentState -> currentState.copy(isLoading = false, isSuccess = true) }
+                delay(800)
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

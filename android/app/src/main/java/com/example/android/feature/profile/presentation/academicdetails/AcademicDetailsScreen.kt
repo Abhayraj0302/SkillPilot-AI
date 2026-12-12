@@ -1,5 +1,6 @@
 package com.example.android.feature.profile.presentation.academicdetails
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,12 +27,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +51,7 @@ import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.components.StatusBadge
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.skillPilotColors
+import com.example.android.core.util.isNetworkAvailable
 import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
 @Composable
@@ -59,6 +61,7 @@ fun AcademicDetailsScreen(
     onNavigateBack: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     AcademicDetailsScreenContent(
         uiState = uiState,
@@ -67,7 +70,16 @@ fun AcademicDetailsScreen(
         onBranchSelected = viewModel::onBranchSelected,
         onSemesterSelected = viewModel::onSemesterSelected,
         onGraduationYearSelected = viewModel::onGraduationYearSelected,
-        onSaveClick = { viewModel.saveAcademicDetails(onNavigateBack) },
+        onSaveClick = {
+            if (!isNetworkAvailable(context)) {
+                Toast.makeText(
+                    context,
+                    "Your profile will be updated once you have a valid internet connection.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            viewModel.saveAcademicDetails(onNavigateBack)
+        },
         onRetryRefresh = viewModel::retryRefresh,
         onRetrySync = viewModel::retryFailedSync,
         onCancelClick = onNavigateBack,
@@ -195,25 +207,6 @@ fun AcademicDetailsScreenContent(
                             isSyncFailed = uiState.isSyncFailed,
                             onRetrySync = onRetrySync
                         )
-                    }
-                    uiState.refreshErrorMessage?.let { refreshError ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = refreshError,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = onRetryRefresh) {
-                                Text(text = "Retry")
-                            }
-                        }
                     }
 
                     // Academic Summary Overview Card

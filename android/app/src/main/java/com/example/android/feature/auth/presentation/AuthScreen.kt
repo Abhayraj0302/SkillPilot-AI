@@ -50,6 +50,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
+import com.example.android.core.ui.components.StatefulButton
+import com.example.android.core.ui.components.StatefulButtonState
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.feature.auth.presentation.login.LoginUiState
 import com.example.android.feature.auth.presentation.login.LoginViewModel
@@ -344,11 +346,23 @@ private fun SignInFormContent(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Primary Sign in Button
-        SPButton(
+        val loginButtonState = when {
+            uiState.isLoading -> StatefulButtonState.LOADING
+            uiState.isSuccess -> StatefulButtonState.SUCCESS
+            uiState.errorMessage != null && !uiState.isLoading -> StatefulButtonState.ERROR
+            else -> StatefulButtonState.IDLE
+        }
+
+        StatefulButton(
             text = "Sign in",
             onClick = onLoginClick,
-            enabled = !uiState.isLoading,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            loadingText = "Signing in...",
+            successText = "Signed in",
+            errorText = "Retry",
+            state = loginButtonState,
+            onErrorClick = onLoginClick,
+            enabled = true
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -493,11 +507,23 @@ private fun SignUpFormContent(
         Spacer(modifier = Modifier.height(20.dp))
 
         // Primary Sign up Button
-        SPButton(
+        val registerButtonState = when {
+            uiState.isLoading -> StatefulButtonState.LOADING
+            uiState.isSuccess -> StatefulButtonState.SUCCESS
+            uiState.errorMessage != null && !uiState.isLoading -> StatefulButtonState.ERROR
+            else -> StatefulButtonState.IDLE
+        }
+
+        StatefulButton(
             text = "Sign up",
             onClick = onRegisterClick,
-            enabled = !uiState.isLoading,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            loadingText = "Creating account...",
+            successText = "Account Created",
+            errorText = "Retry",
+            state = registerButtonState,
+            onErrorClick = onRegisterClick,
+            enabled = true
         )
 
         Spacer(modifier = Modifier.height(14.dp))

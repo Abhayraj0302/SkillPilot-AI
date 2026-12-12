@@ -7,6 +7,7 @@ import com.example.android.feature.auth.domain.usecase.RegisterUseCase
 import com.example.android.feature.auth.util.AuthErrorMapper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,7 +76,7 @@ class RegisterViewModel @Inject constructor(
     }
 
     fun register(onSuccess: () -> Unit) {
-        if (_uiState.value.isLoading) return
+        if (_uiState.value.isLoading || _uiState.value.isSuccess) return
 
         val rawFullName = _uiState.value.fullName
         val fullName = rawFullName.trim()
@@ -131,7 +132,8 @@ class RegisterViewModel @Inject constructor(
             }
             try {
                 registerUseCase(fullName = fullName, email = email, password = password)
-                _uiState.update { currentState -> currentState.copy(isLoading = false) }
+                _uiState.update { currentState -> currentState.copy(isLoading = false, isSuccess = true) }
+                delay(800)
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

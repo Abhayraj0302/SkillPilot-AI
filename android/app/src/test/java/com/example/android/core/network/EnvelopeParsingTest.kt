@@ -10,7 +10,6 @@ import org.junit.Test
 import retrofit2.Response
 
 class EnvelopeParsingTest {
-
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test

@@ -1,13 +1,13 @@
 package com.example.android.feature.profile.presentation.editprofile
 
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,23 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -57,17 +45,12 @@ import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.RoleDropdownSelector
-import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPTextField
 import com.example.android.core.ui.components.StatefulButton
 import com.example.android.core.ui.components.StatefulButtonState
-import com.example.android.core.ui.theme.ResumePageBadgeBg
-import com.example.android.core.ui.theme.ResumeTextBody
-import com.example.android.core.ui.theme.ResumeTextHeader
-import com.example.android.core.ui.theme.ResumeTextMuted
-import com.example.android.core.ui.theme.ResumeTextSub
 import com.example.android.core.ui.theme.SkillPilotTheme
 import com.example.android.core.ui.theme.Spacing
+import com.example.android.core.util.isNetworkAvailable
 import com.example.android.feature.profile.presentation.components.ProfileSyncStatusBanner
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,6 +61,7 @@ fun EditProfileScreen(
     onNavigateBack: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     EditProfileScreenContent(
         uiState = uiState,
@@ -90,7 +74,16 @@ fun EditProfileScreen(
         onSkillsChanged = viewModel::onSkillsChanged,
         onTargetRoleSelected = viewModel::onTargetRoleSelected,
         onCustomTargetRoleChanged = viewModel::onCustomTargetRoleChanged,
-        onSaveClick = { viewModel.saveProfile(onNavigateBack) },
+        onSaveClick = {
+            if (!isNetworkAvailable(context)) {
+                Toast.makeText(
+                    context,
+                    "Your profile will be updated once you have a valid internet connection.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            viewModel.saveProfile(onNavigateBack)
+        },
         onCancelClick = onNavigateBack,
         onRetryClick = viewModel::retryRefresh,
         onRetrySync = viewModel::retryFailedSync,
@@ -160,10 +153,6 @@ fun EditProfileScreenContent(
         ) {
             if (uiState.errorMessage != null) {
                 ErrorView(message = uiState.errorMessage ?: "", onRetry = onRetryClick)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-            uiState.refreshErrorMessage?.let { message ->
-                ErrorView(message = message, onRetry = onRetryClick)
                 Spacer(modifier = Modifier.height(16.dp))
             }
             ProfileSyncStatusBanner(
