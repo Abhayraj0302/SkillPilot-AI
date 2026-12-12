@@ -44,6 +44,7 @@ fun PrivacyScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val localCleanupWarning = stringResource(R.string.account_deletion_local_cleanup_warning)
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     BackHandler(enabled = uiState.isLoading) {}
@@ -53,7 +54,7 @@ fun PrivacyScreen(
             if (!uiState.localDataPurged) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.account_deletion_local_cleanup_warning),
+                    localCleanupWarning,
                     Toast.LENGTH_LONG
                 ).show()
             }
