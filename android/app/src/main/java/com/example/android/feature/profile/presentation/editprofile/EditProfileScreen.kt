@@ -1,6 +1,7 @@
 package com.example.android.feature.profile.presentation.editprofile
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,19 +30,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -58,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,6 +74,7 @@ import com.example.android.core.ui.components.ErrorView
 import com.example.android.core.ui.components.FormSkeleton
 import com.example.android.core.ui.components.Motion
 import com.example.android.core.ui.components.RoleDropdownSelector
+import com.example.android.core.ui.components.SPButton
 import com.example.android.core.ui.components.SPCard
 import com.example.android.core.ui.components.StatefulButton
 import com.example.android.core.ui.components.StatefulButtonState
@@ -84,6 +92,11 @@ fun EditProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = uiState.hasChanges) {
+        showUnsavedDialog = true
+    }
 
     EditProfileScreenContent(
         uiState = uiState,
@@ -107,10 +120,97 @@ fun EditProfileScreen(
             }
             viewModel.saveProfile(onNavigateBack)
         },
-        onCancelClick = onNavigateBack,
+        onCancelClick = {
+            if (uiState.hasChanges) {
+                showUnsavedDialog = true
+            } else {
+                onNavigateBack()
+            }
+        },
         onRetryClick = viewModel::retryRefresh,
         onRetrySync = viewModel::retryFailedSync,
         modifier = modifier
+    )
+
+    if (showUnsavedDialog) {
+        UnsavedChangesDialog(
+            onDismiss = { showUnsavedDialog = false },
+            onDiscard = {
+                showUnsavedDialog = false
+                onNavigateBack()
+            }
+        )
+    }
+}
+
+@Composable
+fun UnsavedChangesDialog(
+    onDismiss: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.size(52.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = "Unsaved Changes",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Text(
+                text = "You have unsaved edits. If you leave now, your changes will be lost.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SPButton(
+                    text = "Discard Changes",
+                    onClick = onDiscard,
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                SPButton(
+                    text = "Keep Editing",
+                    onClick = onDismiss,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     )
 }
 
@@ -413,25 +513,50 @@ fun EditProfileScreenContent(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Save Changes Button
-                        val buttonState = when {
-                            uiState.isSaving -> StatefulButtonState.LOADING
-                            uiState.isSuccess -> StatefulButtonState.SUCCESS
-                            uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
-                            else -> StatefulButtonState.IDLE
-                        }
-
-                        StatefulButton(
-                            text = stringResource(R.string.save_changes),
-                            onClick = onSaveClick,
+                        // Action Buttons grouped with tight 10.dp spacing
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            loadingText = "Saving Changes...",
-                            successText = "Changes Saved",
-                            errorText = "Retry Save",
-                            state = buttonState,
-                            onErrorClick = onSaveClick,
-                            enabled = !uiState.isLoading
-                        )
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val buttonState = when {
+                                uiState.isSaving -> StatefulButtonState.LOADING
+                                uiState.isSuccess -> StatefulButtonState.SUCCESS
+                                uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
+                                else -> StatefulButtonState.IDLE
+                            }
+
+                            StatefulButton(
+                                text = stringResource(R.string.save_changes),
+                                onClick = onSaveClick,
+                                modifier = Modifier.fillMaxWidth(),
+                                loadingText = "Saving Changes...",
+                                successText = "Changes Saved",
+                                errorText = "Retry Save",
+                                state = buttonState,
+                                onErrorClick = onSaveClick,
+                                enabled = !uiState.isLoading
+                            )
+
+                            // Discard Changes Button (Red border & Red text)
+                            OutlinedButton(
+                                onClick = onCancelClick,
+                                shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Text(
+                                    text = "Discard Changes",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(24.dp))
                     }

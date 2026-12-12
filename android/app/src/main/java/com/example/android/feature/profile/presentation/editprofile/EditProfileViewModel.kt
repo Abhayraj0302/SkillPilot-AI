@@ -95,7 +95,6 @@ class EditProfileViewModel @Inject constructor(
         }
         val customRole = if (!isRoleInOptions && profile.targetRole.isNotEmpty()) profile.targetRole else ""
 
-        // Parse phone into country code and digits if formatted with space (e.g. "+1 98********")
         var countryCode = "+1"
         var digits = profile.phone
         val trimmedPhone = profile.phone.trim()
@@ -113,6 +112,7 @@ class EditProfileViewModel @Inject constructor(
             }
         }
 
+        hasEditedInputs = false
         _uiState.update { currentState ->
             currentState.copy(
                 isLoading = false,
@@ -127,6 +127,7 @@ class EditProfileViewModel @Inject constructor(
                 skillsText = profile.skills.joinToString(", "),
                 targetRole = selectedTargetRole,
                 customTargetRole = customRole,
+                hasChanges = false,
                 originalProfile = profile
             )
         }
@@ -167,56 +168,54 @@ class EditProfileViewModel @Inject constructor(
 
     fun onFullNameChanged(fullName: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(fullName = fullName, errorMessage = null) }
+        _uiState.update { it.copy(fullName = fullName, hasChanges = true, errorMessage = null) }
     }
 
-    fun onEmailChanged(email: String) {
-        // Email is read-only in Edit Profile screen
-    }
+    fun onEmailChanged(email: String) {}
 
     fun onBioChanged(bio: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(bio = bio) }
+        _uiState.update { it.copy(bio = bio, hasChanges = true) }
     }
 
     fun onPhoneDigitsChanged(phoneDigits: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(phoneDigits = phoneDigits) }
+        _uiState.update { it.copy(phoneDigits = phoneDigits, hasChanges = true) }
     }
 
     fun onCountryCodeSelected(countryCode: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(selectedCountryCode = countryCode) }
+        _uiState.update { it.copy(selectedCountryCode = countryCode, hasChanges = true) }
     }
 
     fun onLinkedinUrlChanged(linkedinUrl: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(linkedinUrl = linkedinUrl) }
+        _uiState.update { it.copy(linkedinUrl = linkedinUrl, hasChanges = true) }
     }
 
     fun onGithubUrlChanged(githubUrl: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(githubUrl = githubUrl) }
+        _uiState.update { it.copy(githubUrl = githubUrl, hasChanges = true) }
     }
 
     fun onPortfolioUrlChanged(portfolioUrl: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(portfolioUrl = portfolioUrl) }
+        _uiState.update { it.copy(portfolioUrl = portfolioUrl, hasChanges = true) }
     }
 
     fun onSkillsChanged(skillsText: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(skillsText = skillsText) }
+        _uiState.update { it.copy(skillsText = skillsText, hasChanges = true) }
     }
 
     fun onTargetRoleSelected(targetRole: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(targetRole = targetRole) }
+        _uiState.update { it.copy(targetRole = targetRole, hasChanges = true) }
     }
 
     fun onCustomTargetRoleChanged(customTargetRole: String) {
         hasEditedInputs = true
-        _uiState.update { it.copy(customTargetRole = customTargetRole) }
+        _uiState.update { it.copy(customTargetRole = customTargetRole, hasChanges = true) }
     }
 
     fun saveProfile(onSuccess: () -> Unit) {
@@ -263,12 +262,13 @@ class EditProfileViewModel @Inject constructor(
                 }
                 val result = updateProfileUseCase(ProfilePatch(fields, skillChanges))
                 if (result == ProfileSaveResult.UNCHANGED) {
-                    _uiState.update { it.copy(isSaving = false, isSuccess = false) }
+                    hasEditedInputs = false
+                    _uiState.update { it.copy(isSaving = false, isSuccess = false, hasChanges = false) }
                     onSuccess()
                     return@launch
                 }
                 hasEditedInputs = false
-                _uiState.update { it.copy(isSaving = false, isSuccess = false) }
+                _uiState.update { it.copy(isSaving = false, isSuccess = false, hasChanges = false) }
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

@@ -8,6 +8,7 @@ data class AcademicDetailsUiState(
     val branch: String = "",
     val semester: String = "Semester 4",
     val graduationYear: String = "2026",
+    val hasChanges: Boolean = false,
     val collegeOptions: List<String> = PredefinedColleges.list,
     val degreeOptions: List<String> = listOf(
         "B.Tech",

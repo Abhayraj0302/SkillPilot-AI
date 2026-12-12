@@ -64,7 +64,8 @@ class AcademicDetailsViewModel @Inject constructor(
                             degree = record.degree,
                             branch = record.branch,
                             semester = record.semester,
-                            graduationYear = record.graduationYear
+                            graduationYear = record.graduationYear,
+                            hasChanges = false
                         )
                     }
                 }
@@ -127,27 +128,27 @@ class AcademicDetailsViewModel @Inject constructor(
 
     fun onCollegeSelected(college: String) {
         hasEditedForm = true
-        _uiState.update { it.copy(college = college) }
+        _uiState.update { it.copy(college = college, hasChanges = true) }
     }
 
     fun onDegreeSelected(degree: String) {
         hasEditedForm = true
-        _uiState.update { it.copy(degree = degree) }
+        _uiState.update { it.copy(degree = degree, hasChanges = true) }
     }
 
     fun onBranchSelected(branch: String) {
         hasEditedForm = true
-        _uiState.update { it.copy(branch = branch) }
+        _uiState.update { it.copy(branch = branch, hasChanges = true) }
     }
 
     fun onSemesterSelected(semester: String) {
         hasEditedForm = true
-        _uiState.update { it.copy(semester = semester) }
+        _uiState.update { it.copy(semester = semester, hasChanges = true) }
     }
 
     fun onGraduationYearSelected(year: String) {
         hasEditedForm = true
-        _uiState.update { it.copy(graduationYear = year) }
+        _uiState.update { it.copy(graduationYear = year, hasChanges = true) }
     }
 
     fun saveAcademicDetails(onSuccess: () -> Unit) {
@@ -167,6 +168,8 @@ class AcademicDetailsViewModel @Inject constructor(
             return
         }
         if (record == original.normalizedForComparison()) {
+            hasEditedForm = false
+            _uiState.update { it.copy(hasChanges = false) }
             onSuccess()
             return
         }
@@ -183,13 +186,14 @@ class AcademicDetailsViewModel @Inject constructor(
                 }
                 val result = updateAcademicRecordUseCase(ProfilePatch(fields))
                 if (result == ProfileSaveResult.UNCHANGED) {
-                    _uiState.update { it.copy(isSaving = false) }
+                    hasEditedForm = false
+                    _uiState.update { it.copy(isSaving = false, hasChanges = false) }
                     onSuccess()
                     return@launch
                 }
                 originalRecord = record
                 hasEditedForm = false
-                _uiState.update { it.copy(isSaving = false, isSuccess = false) }
+                _uiState.update { it.copy(isSaving = false, isSuccess = false, hasChanges = false) }
                 onSuccess()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

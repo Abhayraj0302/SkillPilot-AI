@@ -401,13 +401,26 @@ def test_profile_api_uses_field_patches_and_content_etags(auth_client: TestClien
         "/api/v1/profile",
         headers=headers,
         json={
-            "set": {"bio": "Backend developer", "phone": None},
+            "set": {
+                "bio": "Backend developer",
+                "phone": None,
+                "college": "Integration University",
+                "branch": "Artificial Intelligence",
+                "yearOfStudy": "Semester 3",
+                "degree": "B.Tech",
+                "graduationYear": "2027",
+            },
             "skills": {"add": ["Python"], "remove": []},
         },
     )
     updated_data = assert_success_envelope(updated, 200)
     assert updated_data["bio"] == "Backend developer"
     assert updated_data["phone"] is None
+    assert updated_data["college"] == "Integration University"
+    assert updated_data["branch"] == "Artificial Intelligence"
+    assert updated_data["yearOfStudy"] == "Semester 3"
+    assert updated_data["degree"] == "B.Tech"
+    assert updated_data["graduationYear"] == "2027"
     assert updated_data["skills"] == ["Python"]
     assert updated.headers["etag"] != etag
 
@@ -426,6 +439,7 @@ def test_profile_routes_require_auth_and_reject_legacy_path(auth_client: TestCli
         {"set": {"resumeFileName": "resume.pdf"}},
         {"set": {"isResumeVerified": False}},
         {"set": {"bio": "x" * 2001}},
+        {"set": {"graduationYear": "June 2027"}},
         {"set": {"linkedinUrl": "not-a-url"}},
         {"set": {"fullName": None}},
         {"set": {"fullName": "   "}},

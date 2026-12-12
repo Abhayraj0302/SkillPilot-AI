@@ -112,7 +112,15 @@ async def test_profile_update_uses_literal_pipeline_and_never_touches_user_colle
 
     updated = await repository.update_profile(
         user_id,
-        {"bio": "$secret", "phone": None},
+        {
+            "bio": "$secret",
+            "phone": None,
+            "college": "Integration University",
+            "branch": "Artificial Intelligence",
+            "year_of_study": "Semester 3",
+            "degree": "B.Tech",
+            "graduation_year": "2027",
+        },
         ["$injected-skill"],
         ["Java"],
     )
@@ -123,6 +131,11 @@ async def test_profile_update_uses_literal_pipeline_and_never_touches_user_colle
     assert query["_id"] == user_id
     assert set_values["bio"] == {"$literal": "$secret"}
     assert set_values["phone"] == {"$literal": None}
+    assert set_values["college"] == {"$literal": "Integration University"}
+    assert set_values["branch"] == {"$literal": "Artificial Intelligence"}
+    assert set_values["year_of_study"] == {"$literal": "Semester 3"}
+    assert set_values["degree"] == {"$literal": "B.Tech"}
+    assert set_values["graduation_year"] == {"$literal": "2027"}
     kept_skills, added_skills = set_values["skills"]["$concatArrays"]
     assert kept_skills["$filter"]["cond"]["$not"][0]["$in"][1] == {"$literal": ["Java"]}
     assert added_skills["$filter"]["input"] == {"$literal": ["$injected-skill"]}

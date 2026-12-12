@@ -1,6 +1,7 @@
 package com.example.android.feature.profile.presentation.academicdetails
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,13 +34,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,11 +58,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -88,6 +95,11 @@ fun AcademicDetailsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showUnsavedDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = uiState.hasChanges) {
+        showUnsavedDialog = true
+    }
 
     AcademicDetailsScreenContent(
         uiState = uiState,
@@ -108,8 +120,95 @@ fun AcademicDetailsScreen(
         },
         onRetryRefresh = viewModel::retryRefresh,
         onRetrySync = viewModel::retryFailedSync,
-        onCancelClick = onNavigateBack,
+        onCancelClick = {
+            if (uiState.hasChanges) {
+                showUnsavedDialog = true
+            } else {
+                onNavigateBack()
+            }
+        },
         modifier = modifier
+    )
+
+    if (showUnsavedDialog) {
+        UnsavedChangesDialog(
+            onDismiss = { showUnsavedDialog = false },
+            onDiscard = {
+                showUnsavedDialog = false
+                onNavigateBack()
+            }
+        )
+    }
+}
+
+@Composable
+fun UnsavedChangesDialog(
+    onDismiss: () -> Unit,
+    onDiscard: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.size(52.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        },
+        title = {
+            Text(
+                text = "Unsaved Changes",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Text(
+                text = "You have unsaved edits. If you leave now, your changes will be lost.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SPButton(
+                    text = "Discard Changes",
+                    onClick = onDiscard,
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = Color.White,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                SPButton(
+                    text = "Keep Editing",
+                    onClick = onDismiss,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     )
 }
 
@@ -353,7 +452,7 @@ fun AcademicDetailsScreenContent(
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                                 Text(
-                                                    text = uiState.graduationYear.ifEmpty { "Select Month & Year" },
+                                                    text = uiState.graduationYear.ifEmpty { "Select Year" },
                                                     style = MaterialTheme.typography.bodyLarge,
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
@@ -373,25 +472,50 @@ fun AcademicDetailsScreenContent(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Action Buttons
-                        val buttonState = when {
-                            uiState.isSaving -> StatefulButtonState.LOADING
-                            uiState.isSuccess -> StatefulButtonState.SUCCESS
-                            uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
-                            else -> StatefulButtonState.IDLE
-                        }
-
-                        StatefulButton(
-                            text = stringResource(R.string.save_academic_details),
-                            onClick = onSaveClick,
+                        // Action Buttons grouped with tight 10.dp spacing
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            loadingText = "Saving Academic Details...",
-                            successText = "Details Saved",
-                            errorText = "Retry Save",
-                            state = buttonState,
-                            onErrorClick = onSaveClick,
-                            enabled = !uiState.isLoading
-                        )
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val buttonState = when {
+                                uiState.isSaving -> StatefulButtonState.LOADING
+                                uiState.isSuccess -> StatefulButtonState.SUCCESS
+                                uiState.errorMessage != null && !uiState.isSaving -> StatefulButtonState.ERROR
+                                else -> StatefulButtonState.IDLE
+                            }
+
+                            StatefulButton(
+                                text = stringResource(R.string.save_academic_details),
+                                onClick = onSaveClick,
+                                modifier = Modifier.fillMaxWidth(),
+                                loadingText = "Saving Academic Details...",
+                                successText = "Details Saved",
+                                errorText = "Retry Save",
+                                state = buttonState,
+                                onErrorClick = onSaveClick,
+                                enabled = !uiState.isLoading
+                            )
+
+                            // Discard Changes Button (Red border & Red text)
+                            OutlinedButton(
+                                onClick = onCancelClick,
+                                shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                            ) {
+                                Text(
+                                    text = "Discard Changes",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(24.dp))
                     }
@@ -401,7 +525,7 @@ fun AcademicDetailsScreenContent(
     }
 
     if (showGraduationPicker) {
-        GraduationMonthYearWheelPickerDialog(
+        GraduationYearWheelPickerDialog(
             initialValue = uiState.graduationYear,
             onDismiss = { showGraduationPicker = false },
             onConfirm = { confirmedValue ->
@@ -413,23 +537,14 @@ fun AcademicDetailsScreenContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GraduationMonthYearWheelPickerDialog(
+fun GraduationYearWheelPickerDialog(
     initialValue: String,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    val months = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    )
     val years = (2018..2048).map { it.toString() }
 
     val initialParts = initialValue.split(" ")
-    var selectedMonth by remember {
-        mutableStateOf(
-            if (initialParts.isNotEmpty() && initialParts[0] in months) initialParts[0] else "June"
-        )
-    }
     var selectedYear by remember {
         mutableStateOf(
             initialParts.lastOrNull { it.toIntOrNull() != null } ?: "2026"
@@ -453,7 +568,7 @@ fun GraduationMonthYearWheelPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Expected Graduation",
+                    text = "Expected Graduation Year",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -469,7 +584,7 @@ fun GraduationMonthYearWheelPickerDialog(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Wheel Pickers Container (Side-by-side Month and Year wheels)
+            // Year wheel
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -485,27 +600,12 @@ fun GraduationMonthYearWheelPickerDialog(
                         .height(48.dp)
                 ) {}
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Month Wheel
-                    WheelPickerColumn(
-                        items = months,
-                        selectedItem = selectedMonth,
-                        onItemSelected = { selectedMonth = it },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // Year Wheel
-                    WheelPickerColumn(
-                        items = years,
-                        selectedItem = selectedYear,
-                        onItemSelected = { selectedYear = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                WheelPickerColumn(
+                    items = years,
+                    selectedItem = selectedYear,
+                    onItemSelected = { selectedYear = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -513,7 +613,7 @@ fun GraduationMonthYearWheelPickerDialog(
             SPButton(
                 text = "Confirm",
                 onClick = {
-                    onConfirm("$selectedMonth $selectedYear")
+                    onConfirm(selectedYear)
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -613,7 +713,7 @@ fun AcademicDetailsScreenPreview() {
                 degree = "B.Tech",
                 branch = "Artificial Intelligence",
                 semester = "Semester 4",
-                graduationYear = "June 2026"
+                graduationYear = "2026"
             ),
             onCollegeSelected = {},
             onDegreeSelected = {},

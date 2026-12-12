@@ -90,7 +90,10 @@ async def test_auth_round_trip_persists_only_in_test_database(
         json={
             "set": {
                 "college": "Integration University",
+                "branch": "Artificial Intelligence",
                 "yearOfStudy": "Semester 4",
+                "degree": "B.Tech",
+                "graduationYear": "2027",
                 "bio": "Backend developer",
                 "phone": "+1 555 0100",
                 "linkedinUrl": "https://linkedin.com/in/integration",
@@ -105,6 +108,10 @@ async def test_auth_round_trip_persists_only_in_test_database(
     stored_profile = await database.database["profiles"].find_one({"_id": stored_user["_id"]})
     assert stored_profile["bio"] == "Backend developer"
     assert stored_profile["college"] == "Integration University"
+    assert stored_profile["branch"] == "Artificial Intelligence"
+    assert stored_profile["year_of_study"] == "Semester 4"
+    assert stored_profile["degree"] == "B.Tech"
+    assert stored_profile["graduation_year"] == "2027"
     assert stored_profile["skills"] == ["Python", "FastAPI"]
 
     reordered_update = await client.patch(

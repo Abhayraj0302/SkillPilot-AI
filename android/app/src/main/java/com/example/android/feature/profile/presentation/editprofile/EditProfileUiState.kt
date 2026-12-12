@@ -269,6 +269,7 @@ data class EditProfileUiState(
     val skillsText: String = "",
     val targetRole: String = "",
     val customTargetRole: String = "",
+    val hasChanges: Boolean = false,
     val roleOptions: List<String> = listOf(
         "ML Engineer",
         "Data Analyst",
