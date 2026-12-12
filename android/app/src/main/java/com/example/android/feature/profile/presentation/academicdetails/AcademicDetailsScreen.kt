@@ -470,8 +470,6 @@ fun AcademicDetailsScreenContent(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
                         // Action Buttons grouped with tight 10.dp spacing
                         Column(
                             modifier = Modifier.fillMaxWidth(),

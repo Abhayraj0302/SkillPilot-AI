@@ -40,7 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -57,6 +60,9 @@ fun RoleDropdownSelector(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var inputWidthPx by remember { mutableStateOf(0) }
+    var inputHeightPx by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
 
     val rotationAngle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -85,7 +91,14 @@ fun RoleDropdownSelector(
             Spacer(modifier = Modifier.height(6.dp))
         }
 
-        Box {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { coordinates ->
+                    inputWidthPx = coordinates.size.width
+                    inputHeightPx = coordinates.size.height
+                }
+        ) {
             Surface(
                 onClick = {
                     searchQuery = ""
@@ -134,12 +147,18 @@ fun RoleDropdownSelector(
                 }
             }
 
-            if (expanded) {
+            if (expanded && inputWidthPx > 0) {
+                val widthDp = with(density) { inputWidthPx.toDp() }
                 Popup(
+                    alignment = Alignment.TopCenter,
+                    offset = IntOffset(0, inputHeightPx + with(density) { 4.dp.roundToPx() }),
                     onDismissRequest = { expanded = false },
                     properties = PopupProperties(focusable = true)
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier.width(widthDp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         AnimatedVisibility(
                             visible = expanded,
                             enter = expandVertically(
@@ -161,7 +180,7 @@ fun RoleDropdownSelector(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
                                 shadowElevation = 8.dp,
                                 modifier = Modifier
-                                    .fillMaxWidth(0.92f)
+                                    .fillMaxWidth()
                                     .heightIn(max = 320.dp)
                             ) {
                                 Column(

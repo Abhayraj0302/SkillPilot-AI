@@ -6,6 +6,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +35,10 @@ fun RegisterScreen(
         scope.launch {
             snackbarHostState.showSnackbar("Coming soon")
         }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.resetState()
     }
 
     Scaffold(

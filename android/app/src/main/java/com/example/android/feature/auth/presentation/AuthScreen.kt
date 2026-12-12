@@ -448,6 +448,7 @@ private fun SignUpFormContent(
             value = uiState.password,
             onValueChange = onPasswordChanged,
             label = "Password",
+            placeholder = "********",
             isError = uiState.passwordError != null,
             errorMessage = uiState.passwordError,
             trailingIcon = {

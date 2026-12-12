@@ -28,11 +28,6 @@ object PredefinedColleges {
 
 data class ProfileSetupUiState(
     val fullName: String = "",
-    val college: String = "Sahyadri Institute of Technology",
-    val branch: String = "B.Tech Artificial Intelligence",
-    val semester: String = "Semester 4",
-    val targetRole: String = "ML Engineer",
-    val customTargetRole: String = "",
     val collegeOptions: List<String> = PredefinedColleges.list,
     val branchOptions: List<String> = listOf(
         "B.Tech Artificial Intelligence",
@@ -67,6 +62,41 @@ data class ProfileSetupUiState(
         "Cybersecurity Analyst",
         "Other"
     ),
+    val college: String = PredefinedColleges.list.first(),
+    val branch: String = listOf(
+        "B.Tech Artificial Intelligence",
+        "B.Tech Computer Science",
+        "B.Tech Information Technology",
+        "B.Tech Electronics & Communication",
+        "Other"
+    ).first(),
+    val semester: String = listOf(
+        "Semester 1",
+        "Semester 2",
+        "Semester 3",
+        "Semester 4",
+        "Semester 5",
+        "Semester 6",
+        "Semester 7",
+        "Semester 8"
+    ).first(),
+    val targetRole: String = listOf(
+        "ML Engineer",
+        "Data Analyst",
+        "Software Engineer",
+        "Data Scientist",
+        "Frontend Developer",
+        "Backend Developer",
+        "Full Stack Developer",
+        "DevOps Engineer",
+        "Android Developer",
+        "Cloud Engineer",
+        "Product Manager",
+        "UI/UX Designer",
+        "Cybersecurity Analyst",
+        "Other"
+    ).first(),
+    val customTargetRole: String = "",
     val isLoading: Boolean = false,
     val isPrefilling: Boolean = true,
     val errorMessage: String? = null

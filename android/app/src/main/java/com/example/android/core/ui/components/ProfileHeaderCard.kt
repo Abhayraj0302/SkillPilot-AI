@@ -34,6 +34,8 @@ fun ProfileHeaderCard(
     onEditClick: (() -> Unit)? = null
 ) {
     Surface(
+        onClick = { onEditClick?.invoke() },
+        enabled = onEditClick != null,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxWidth()
@@ -89,7 +91,10 @@ fun ProfileHeaderCard(
             }
 
             if (onEditClick != null) {
-                IconButton(onClick = onEditClick) {
+                IconButton(
+                    onClick = onEditClick,
+                    enabled = false // Click handled by parent surface
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = stringResource(R.string.edit_profile_label),

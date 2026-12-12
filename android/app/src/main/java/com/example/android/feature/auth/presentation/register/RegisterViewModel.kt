@@ -23,6 +23,16 @@ class RegisterViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
+    fun resetState() {
+        _uiState.update { currentState ->
+            currentState.copy(
+                isLoading = false,
+                isSuccess = false,
+                errorMessage = null
+            )
+        }
+    }
+
     fun onFullNameChanged(fullName: String) {
         _uiState.update { currentState ->
             currentState.copy(
