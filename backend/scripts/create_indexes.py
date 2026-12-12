@@ -1,34 +1,15 @@
 import asyncio
 import json
-from urllib.parse import urlsplit
 
-import certifi
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 
 from app.core.config import settings
-from app.core.database import MODELS
+from app.core.database import MODELS, mongo_client_options
 
 
 async def create_indexes() -> dict[str, object]:
-    parsed_uri = urlsplit(settings.MONGODB_URI)
-    options: dict[str, object] = {
-        "tz_aware": True,
-        "minPoolSize": settings.MONGO_MIN_POOL_SIZE,
-        "maxPoolSize": settings.MONGO_MAX_POOL_SIZE,
-        "maxIdleTimeMS": settings.MONGO_MAX_IDLE_TIME_MS,
-        "serverSelectionTimeoutMS": settings.MONGO_SERVER_SELECTION_TIMEOUT_MS,
-        "connectTimeoutMS": settings.MONGO_CONNECT_TIMEOUT_MS,
-        "socketTimeoutMS": settings.MONGO_SOCKET_TIMEOUT_MS,
-        "waitQueueTimeoutMS": settings.MONGO_WAIT_QUEUE_TIMEOUT_MS,
-    }
-    hostname = parsed_uri.hostname
-    if parsed_uri.scheme.lower() == "mongodb+srv" or (
-        hostname is not None and hostname.lower().endswith(".mongodb.net")
-    ):
-        options["tlsCAFile"] = certifi.where()
-
-    client = AsyncIOMotorClient(settings.MONGODB_URI, **options)
+    client = AsyncIOMotorClient(settings.MONGODB_URI, **mongo_client_options(settings.MONGODB_URI))
     try:
         await client.admin.command("ping")
         await init_beanie(

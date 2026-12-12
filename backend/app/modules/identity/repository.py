@@ -67,15 +67,24 @@ async def update_profile(
     skills_add: list[str],
     skills_remove: list[str],
 ) -> Profile | None:
+    kept_skills = {
+        "$filter": {
+            "input": {"$ifNull": ["$skills", []]},
+            "as": "skill",
+            "cond": {"$not": [{"$in": ["$$skill", {"$literal": skills_remove}]}]},
+        }
+    }
+    # $setUnion does not preserve order, so append unseen additions after the kept skills instead.
     skills_expression = {
-        "$setUnion": [
+        "$concatArrays": [
+            kept_skills,
             {
-                "$setDifference": [
-                    {"$ifNull": ["$skills", []]},
-                    {"$literal": skills_remove},
-                ]
+                "$filter": {
+                    "input": {"$literal": list(dict.fromkeys(skills_add))},
+                    "as": "skill",
+                    "cond": {"$not": [{"$in": ["$$skill", kept_skills]}]},
+                }
             },
-            {"$literal": skills_add},
         ]
     }
     update_values: dict[str, object] = {

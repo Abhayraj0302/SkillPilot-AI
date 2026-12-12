@@ -107,6 +107,14 @@ async def test_auth_round_trip_persists_only_in_test_database(
     assert stored_profile["college"] == "Integration University"
     assert stored_profile["skills"] == ["Python", "FastAPI"]
 
+    reordered_update = await client.patch(
+        "/api/v1/profile",
+        headers={"Authorization": f"Bearer {login.json()['data']['access_token']}"},
+        json={"skills": {"add": ["Docker", "FastAPI", "Docker"], "remove": ["Python"]}},
+    )
+    assert reordered_update.status_code == 200
+    assert reordered_update.json()["data"]["skills"] == ["FastAPI", "Docker"]
+
     stored_user = await database.database["users"].find_one({"_id": stored_user["_id"]})
     user_size_before_updates = len(BSON.encode(stored_user))
     for index in range(1000):
