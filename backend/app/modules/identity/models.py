@@ -20,6 +20,7 @@ class User(BaseDocument):
     password_hash: str
     role: Role = Role.STUDENT
     is_active: bool = True
+    token_version: int = 0
     last_login_at: datetime | None = None
 
     class Settings:

@@ -81,6 +81,9 @@ def auth_client(
         return True
 
     async def revoke_all_for_user(user_id: str) -> None:
+        user = next((user for user in users_by_email.values() if str(user.id) == user_id), None)
+        if user is not None:
+            user.token_version += 1
         for token in refresh_tokens_by_jti.values():
             if token.user_id == user_id:
                 token.revoked = True
@@ -268,6 +271,66 @@ def test_auth_route_contract_lifecycle(auth_client: TestClient) -> None:
         json={"refresh_token": independent_data["refresh_token"]},
     )
     assert_error_envelope(revoked_session, 401, "INVALID_TOKEN", "Invalid or expired token")
+
+    for access_token in (registered["access_token"], logged_in["access_token"], independent_data["access_token"]):
+        assert_error_envelope(
+            auth_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {access_token}"}),
+            401,
+            "INVALID_TOKEN",
+            "Invalid or expired token",
+        )
+
+    fresh_login = assert_success_envelope(
+        auth_client.post("/api/v1/auth/login", json={"email": email, "password": password}),
+        200,
+    )
+    assert_success_envelope(
+        auth_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {fresh_login['access_token']}"}),
+        200,
+    )
+
+
+def test_refresh_reuse_detection_invalidates_outstanding_access_tokens(auth_client: TestClient) -> None:
+    registered = assert_success_envelope(
+        auth_client.post(
+            "/api/v1/auth/register",
+            json={"email": "reuse@example.com", "password": "StrongPass123", "full_name": "Reuse Victim"},
+        ),
+        201,
+    )
+    stolen_refresh_token = registered["refresh_token"]
+    rotated = assert_success_envelope(
+        auth_client.post("/api/v1/auth/refresh", json={"refresh_token": stolen_refresh_token}),
+        200,
+    )
+    stolen_jti = service.decode_token(stolen_refresh_token, "refresh")["jti"]
+    stored = auth_client.portal.call(service.repository.get_refresh_token, stolen_jti)
+    stored.rotated_at = None  # Simulate a replay after the rotation grace window.
+
+    assert_error_envelope(
+        auth_client.post("/api/v1/auth/refresh", json={"refresh_token": stolen_refresh_token}),
+        401,
+        "INVALID_TOKEN",
+        "Invalid or expired token",
+    )
+    assert_error_envelope(
+        auth_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {rotated['access_token']}"}),
+        401,
+        "INVALID_TOKEN",
+        "Invalid or expired token",
+    )
+
+
+def test_auth_requests_reject_oversized_credentials(auth_client: TestClient) -> None:
+    oversized_login = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "big@example.com", "password": "x" * 100_000},
+    )
+    error = assert_error_envelope(oversized_login, 422, "VALIDATION_ERROR", "Request validation failed")
+    assert error["details"][0]["location"] == ["body", "password"]
+
+    oversized_refresh = auth_client.post("/api/v1/auth/refresh", json={"refresh_token": "x" * 100_000})
+    assert_error_envelope(oversized_refresh, 422, "VALIDATION_ERROR", "Request validation failed")
 
 
 def test_delete_account_removes_authenticated_user_and_prevents_reuse(auth_client: TestClient) -> None:

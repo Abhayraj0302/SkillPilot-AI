@@ -124,6 +124,16 @@ async def revoke_refresh_token(token: RefreshToken, *, rotated: bool = False) ->
 
 async def revoke_all_for_user(user_id: str) -> None:
     revoked_at = utc_now()
+    try:
+        object_id = PydanticObjectId(user_id)
+    except (InvalidId, TypeError, ValueError):
+        object_id = None
+    if object_id is not None:
+        # Bumping the version invalidates access tokens issued before this revocation.
+        await User.get_motor_collection().update_one(
+            {"_id": object_id},
+            {"$inc": {"token_version": 1}, "$set": {"updated_at": revoked_at}},
+        )
     await RefreshToken.get_motor_collection().update_many(
         {"user_id": user_id},
         {
@@ -140,7 +150,7 @@ async def revoke_all_for_user(user_id: str) -> None:
 async def delete_account(user_id: str) -> bool:
     try:
         object_id = PydanticObjectId(user_id)
-    except (TypeError, ValueError):
+    except (InvalidId, TypeError, ValueError):
         return False
 
     if database.client is None:

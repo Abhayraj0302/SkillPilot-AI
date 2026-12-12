@@ -57,6 +57,10 @@ def test_settings_validate_secret_environment_and_cors() -> None:
         Settings(**base, ENV="prod", CORS_ORIGINS=["*"])
     with pytest.raises(ValidationError, match="REDIS_URL"):
         Settings(**base, ENV="prod", CORS_ORIGINS=["https://client.example"])
+    with pytest.raises(ValidationError):
+        Settings(**base, JWT_ALGORITHM="none")
+    with pytest.raises(ValidationError):
+        Settings(**base, ACCESS_TOKEN_MINUTES=0)
     with pytest.raises(ValidationError, match="MONGO_MIN_POOL_SIZE"):
         Settings(**base, MONGO_MIN_POOL_SIZE=10, MONGO_MAX_POOL_SIZE=5)
 

@@ -61,7 +61,7 @@ def _user_response_for_profile(user: User, profile: Profile) -> UserResponse:
 
 def _build_token_response(user: User, profile: Profile) -> tuple[TokenResponse, RefreshToken]:
     user_id = str(user.id)
-    access_token, expires_in = create_access_token(user_id, user.role.value)
+    access_token, expires_in = create_access_token(user_id, user.role.value, user.token_version)
     refresh_token, jti, expires_at = create_refresh_token(user_id)
     stored_refresh_token = RefreshToken(
         user_id=user_id,
