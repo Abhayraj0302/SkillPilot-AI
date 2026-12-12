@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     DB_NAME: str = "skillpilot_androidDB"
     JWT_SECRET: str
     ENV: Literal["dev", "prod"] = "dev"
-    JWT_ALGORITHM: str = "HS256"
+    JWT_ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     REDIS_URL: str | None = None
     TRUSTED_PROXY_IPS: list[str] = Field(default_factory=list)
     MONGO_MIN_POOL_SIZE: int = Field(default=0, ge=0)
@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     MONGO_CONNECT_TIMEOUT_MS: int = Field(default=5_000, gt=0)
     MONGO_SOCKET_TIMEOUT_MS: int = Field(default=15_000, gt=0)
     MONGO_WAIT_QUEUE_TIMEOUT_MS: int = Field(default=5_000, gt=0)
-    ACCESS_TOKEN_MINUTES: int = 15
-    REFRESH_TOKEN_DAYS: int = 7
+    ACCESS_TOKEN_MINUTES: int = Field(default=15, gt=0)
+    REFRESH_TOKEN_DAYS: int = Field(default=7, gt=0)
     CORS_ORIGINS: list[str] = Field(default_factory=lambda: ["*"])
     LOGIN_RATE_LIMIT: int = Field(default=5, gt=0)
     LOGIN_RATE_LIMIT_PER_IP: int = Field(default=30, gt=0)

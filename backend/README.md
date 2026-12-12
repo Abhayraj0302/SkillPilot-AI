@@ -20,7 +20,7 @@ Copy `.env.example` to `.env` if `.env` does not already exist, then set the req
 | `DB_NAME` | MongoDB database name; defaults to `skillpilot_androidDB`. |
 | `JWT_SECRET` | Required secret used to sign authentication tokens; must be at least 32 characters. |
 | `ENV` | Runtime environment, `dev` or `prod`; defaults to `dev`. Production disables `/docs` and `/openapi.json`. |
-| `JWT_ALGORITHM` | JWT signing algorithm; defaults to `HS256`. |
+| `JWT_ALGORITHM` | JWT signing algorithm: `HS256`, `HS384`, or `HS512`; defaults to `HS256`. |
 | `ACCESS_TOKEN_MINUTES` | Access-token lifetime in minutes; defaults to `15`. |
 | `REFRESH_TOKEN_DAYS` | Refresh-token lifetime in days; defaults to `7`. |
 | `CORS_ORIGINS` | Comma-separated allowed origins, or `*` for development. Defaults to `*`; production requires explicit origins and rejects `*`. |

@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.exceptions import ApiException
 
 _DUMMY_PASSWORD_HASH = "$2b$12$wwNmvmGsZLHsV/SnJceZZ.1sjm7R6uZvrh6wjJiAZwPlmN3RdTCkK"
+_REQUIRED_CLAIMS = ("sub", "iat", "exp", "jti")
 
 
 def hash_password(password: str) -> str:
@@ -39,7 +40,7 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: str, role: str) -> tuple[str, int]:
+def create_access_token(user_id: str, role: str, token_version: int = 0) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
     expires_in = settings.ACCESS_TOKEN_MINUTES * 60
     expires_at = now + timedelta(seconds=expires_in)
@@ -48,6 +49,7 @@ def create_access_token(user_id: str, role: str) -> tuple[str, int]:
             "sub": str(user_id),
             "type": "access",
             "role": role,
+            "ver": token_version,
             "iat": int(now.timestamp()),
             "exp": int(expires_at.timestamp()),
             "jti": uuid4().hex,
@@ -78,7 +80,12 @@ def create_refresh_token(user_id: str) -> tuple[str, str, datetime]:
 
 def decode_token(token: str, expected_type: str) -> dict[str, object]:
     try:
-        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+            options={f"require_{claim}": True for claim in _REQUIRED_CLAIMS},
+        )
     except (JWTError, TypeError, ValueError) as exc:
         raise ApiException(status_code=401, code="INVALID_TOKEN", message="Invalid or expired token") from exc
 

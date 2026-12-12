@@ -38,6 +38,13 @@ async def get_current_user(
             message="User account was not found",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if payload.get("ver", 0) != user.token_version:
+        raise ApiException(
+            status_code=401,
+            code="INVALID_TOKEN",
+            message="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if not user.is_active:
         raise ApiException(status_code=403, code="ACCOUNT_DISABLED", message="Account is disabled")
     return user

@@ -606,14 +606,22 @@ async def test_revoke_all_for_user_uses_one_update_many(
 ) -> None:
     collection = Mock()
     collection.update_many = AsyncMock()
+    user_collection = Mock()
+    user_collection.update_one = AsyncMock()
     monkeypatch.setattr(
         RefreshToken,
         "get_motor_collection",
         classmethod(lambda cls: collection),
     )
+    monkeypatch.setattr(
+        User,
+        "get_motor_collection",
+        classmethod(lambda cls: user_collection),
+    )
 
     await service.repository.revoke_all_for_user("user-id")
 
+    user_collection.update_one.assert_not_awaited()
     collection.update_many.assert_awaited_once()
     query, update = collection.update_many.await_args.args
     assert query == {"user_id": "user-id"}
@@ -621,6 +629,60 @@ async def test_revoke_all_for_user_uses_one_update_many(
     assert update["$set"]["revoked_at"].tzinfo is not None
     assert update["$set"]["updated_at"] == update["$set"]["revoked_at"]
     assert update["$set"]["rotated_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_revoke_all_for_user_bumps_access_token_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    collection = Mock()
+    collection.update_many = AsyncMock()
+    user_collection = Mock()
+    user_collection.update_one = AsyncMock()
+    monkeypatch.setattr(RefreshToken, "get_motor_collection", classmethod(lambda cls: collection))
+    monkeypatch.setattr(User, "get_motor_collection", classmethod(lambda cls: user_collection))
+    user_id = PydanticObjectId()
+
+    await service.repository.revoke_all_for_user(str(user_id))
+
+    query, update = user_collection.update_one.await_args.args
+    assert query == {"_id": user_id}
+    assert update["$inc"] == {"token_version": 1}
+    collection.update_many.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_current_user_rejects_access_token_from_older_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = build_user(email="student@example.com", password_hash="unused", token_version=2)
+    stale_token, _ = create_access_token(str(user.id), user.role.value, 1)
+    current_token, _ = create_access_token(str(user.id), user.role.value, 2)
+    monkeypatch.setattr("app.core.deps.get_user_by_id", AsyncMock(return_value=user))
+
+    with pytest.raises(ApiException) as error:
+        await get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=stale_token))
+    assert error.value.status_code == 401
+    assert error.value.code == "INVALID_TOKEN"
+    assert await get_current_user(
+        HTTPAuthorizationCredentials(scheme="Bearer", credentials=current_token)
+    ) is user
+
+
+def test_decode_token_rejects_tokens_missing_required_claims() -> None:
+    from jose import jwt
+
+    now = int(datetime.now(timezone.utc).timestamp())
+    claims = {"sub": "user-id", "type": "access", "iat": now, "exp": now + 60, "jti": "token-id"}
+    for missing in ("sub", "iat", "exp", "jti"):
+        token = jwt.encode(
+            {key: value for key, value in claims.items() if key != missing},
+            settings.JWT_SECRET,
+            algorithm=settings.JWT_ALGORITHM,
+        )
+        with pytest.raises(ApiException) as error:
+            decode_token(token, "access")
+        assert error.value.code == "INVALID_TOKEN", missing
 
 
 @pytest.mark.asyncio

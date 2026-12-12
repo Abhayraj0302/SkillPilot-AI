@@ -5,6 +5,11 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.modules.identity.models import Role
 
+# Login accepts more than signup's 64 characters so legacy passwords still reach bcrypt,
+# while bounding request size; bcrypt only ever reads the first 72 bytes.
+MAX_PASSWORD_LENGTH = 256
+MAX_TOKEN_LENGTH = 2048
+
 
 class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,7 +42,7 @@ class SignupRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -46,11 +51,11 @@ class LoginRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(min_length=1, max_length=MAX_TOKEN_LENGTH)
 
 
 class LogoutRequest(BaseModel):
-    refresh_token: str | None = Field(default=None, min_length=1)
+    refresh_token: str | None = Field(default=None, min_length=1, max_length=MAX_TOKEN_LENGTH)
 
 
 class UserResponse(BaseModel):
